@@ -1,0 +1,23 @@
+{
+  "name": "sixu-writer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "desktop": "tauri build --no-bundle"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "@tauri-apps/api": "^2"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "vite": "^7",
+    "@tauri-apps/cli": "^2"
+  }
+}
