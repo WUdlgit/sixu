@@ -34,3 +34,26 @@ Windows 验收使用独立临时目录。从新仓根目录运行：
 六项 Rust 测试全部通过，并完成前端类型检查和 Windows release EXE 构建。测试覆盖同名不同目录、BOM/CRLF、同长度外部修改、文件消失、并发保存、批量关联回滚、子进程带未提交事务退出、重命名三处中断边界，以及重启后从章节条目追溯到素材高亮或讨论消息。外部替换恰好命中 Windows 发布文件的瞬间时，保存接口返回错误并给出被替换版本的保全路径。测试数据均为自行生成的临时样本。
 
 本阶段验证 Rust 数据入口，桌面命令随 release 构建。阶段 1 已安装程序未更新。阶段 3 等待确认。
+
+## 阶段 3 · 旧数据旁路导入（2026-11-22）
+
+独立命令行程序 sixu-import 接受旧版 v1 管理备份或已经停止写入的旧目录副本。参数依次为来源、空目标目录，可另传 `--workspace-copy DIR` 和 `--workspace-key OLD_ROOT`。目标的父目录须存在。自定义本机工作区需明确指定副本；归档里的旧绝对路径仅用于识别关系。一个输出目录对应一个工作区。相同相对路径出现在其他旧工作区时，记录进待核对清单。
+
+    cargo build --release --locked --manifest-path src-tauri/Cargo.toml --bin sixu-import
+    sixu-import.exe "X:\copies\sample.ngbackup" "X:\imports\sample"
+    sixu-writer.exe --imported-workspace "X:\imports\sample"
+
+输出包含 articles、writing.sqlite3、原始输入 original、存在时的 legacy-assets，以及 import-report.json。已验证目录可以显式作为当前进程的写作工作区。默认写作库和设置库各自保持原位置。退出码 0 表示本次可映射的数据通过对账，1 表示失败，2 表示已保全数据但有待核对行。退出码 2 的结果可检查，启动参数会拒绝将其用作写作工作区。强制终止可能留下同级 .sixu-import- 暂存目录；重试使用独立暂存目录。
+
+文件按相对路径和 SHA-256 双向对账。SQLite 只在临时副本中读取 WAL；目标关系按字段值及重复次数双向比较，并检查外键。旧配置和归档原件保存在本地。已识别表的原字段另以静态行数据保存，未知表在清单中列名和计数。退役功能数据、额外消息字段和旧配置的保全不表示新应用已实现相应功能。外部链接的可达性、包外历史工作区及仅记载路径的附件内容不在归档内验证。
+
+### 验收
+
+- 8 项 Rust 测试通过，含发布前强制退出、重试、阶段 2 库升级和原有数据回归。5 项独立 Python 端到端测试使用 release 导入器，覆盖默认/自定义工作区、ZIP、WAL、缺列、孤立引用、未知表、重复运行、已编辑目标和非法归档路径。
+- 自建备份独立查询验证三条来源路径：章节条目经构思卡和高亮定位原素材；经摘录定位原素材；经消息及旧稳定 ID 定位原讨论。
+- 经授权的真实备份副本验收使用额外的只读核对脚本。2 篇正文共 10,921 字节逐字节相同；2 条文章记录、20 条修订、1 个会话和 14 条消息字段值相符。该样本未包含章节条目。真实数据和本机详细报告在被 Git 忽略的 artifacts/phase3-private 中。
+- 数据源为旧工程格式和独立构造的样本。新仓不引用旧仓代码或资源。Windows 导入器和桌面 Release 构建通过。
+
+    cargo test --locked --release --manifest-path src-tauri/Cargo.toml
+    python -X utf8 tests/phase3_import.py src-tauri/target/release/sixu-import.exe
+    python -X utf8 tests/verify_imported_sample.py ARCHIVE IMPORTED_DIRECTORY

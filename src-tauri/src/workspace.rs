@@ -242,8 +242,12 @@ impl Workspace {
         db.pragma_update(None, "foreign_keys", true)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         match tx.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? {
-            0 => tx.execute_batch(include_str!("writing.sql"))?,
-            1 => (),
+            0 => {
+                tx.execute_batch(include_str!("writing.sql"))?;
+                tx.execute_batch(include_str!("import/schema_v2.sql"))?
+            }
+            1 => tx.execute_batch(include_str!("import/schema_v2.sql"))?,
+            2 => (),
             _ => return Err(invalid("不支持的写作库版本")),
         }
         tx.commit()?;

@@ -8,7 +8,10 @@ fn run<T>(
     app: AppHandle,
     call: impl FnOnce(&mut Workspace) -> Result<T, super::workspace::Error>,
 ) -> Result<T, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let dir = match &app.state::<super::WritingRoot>().0 {
+        Some(path) => path.clone(),
+        None => app.path().app_data_dir().map_err(|e| e.to_string())?,
+    };
     Workspace::load(&dir)
         .and_then(|mut w| call(&mut w))
         .map_err(|e| e.to_string())

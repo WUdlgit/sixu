@@ -20,8 +20,31 @@ fn save_probe_setting(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+struct WritingRoot(Option<PathBuf>);
+fn imported_workspace() -> Result<Option<PathBuf>, String> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() != Some(std::ffi::OsStr::new("--imported-workspace")) {
+        return Ok(None);
+    }
+    let path = PathBuf::from(args.next().ok_or("缺少旁路目录")?)
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    let receipt = std::fs::read(path.join("import-report.json")).map_err(|e| e.to_string())?;
+    let report: serde_json::Value = serde_json::from_slice(&receipt).map_err(|e| e.to_string())?;
+    if report["format"] != 1
+        || report["verified"] != true
+        || !path.join("writing.sqlite3").is_file()
+        || !path.join("articles").is_dir()
+    {
+        return Err("该目录未通过导入对账".into());
+    }
+    Ok(Some(path))
+}
 fn main() {
     tauri::Builder::default()
+        .manage(WritingRoot(
+            imported_workspace().expect("打开旁路工作区失败"),
+        ))
         .invoke_handler(tauri::generate_handler![
             data_directory,
             save_probe_setting,

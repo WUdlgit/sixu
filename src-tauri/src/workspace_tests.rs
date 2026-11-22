@@ -269,3 +269,23 @@ fn replacement_race_keeps_displaced_external_bytes() {
     assert_eq!(fs::read_to_string(&backup).unwrap(), "外部版本");
     assert!(result.to_string().contains(&backup.display().to_string()));
 }
+
+#[test]
+fn phase_two_database_keeps_existing_chapter_items_after_upgrade() {
+    let dir = tempdir().unwrap();
+    let db = Connection::open(dir.path().join("writing.sqlite3")).unwrap();
+    db.execute_batch(include_str!("writing.sql")).unwrap();
+    db.execute_batch(
+        "INSERT INTO article VALUES(1,'a.md','a.md');
+        INSERT INTO chapter VALUES(2,1,'章',0);
+        INSERT INTO idea(id,article,text) VALUES(7,1,'来源');
+        INSERT INTO chapter_item(id,article,chapter,position,idea) VALUES(9,1,2,0,7);",
+    )
+    .unwrap();
+    drop(db);
+    let mut w = Workspace::load(dir.path()).unwrap();
+    let context = w.context(1).unwrap();
+    assert_eq!(context.items[0].id, 9);
+    assert_eq!(context.items[0].fields["idea"], 7);
+    assert!(context.items[0].fields["source"].is_null());
+}

@@ -218,7 +218,7 @@ impl Workspace {
             chapters:rows(&tx,article,"SELECT id,title,position FROM chapter WHERE article=? ORDER BY position")?,
             discussions:rows(&tx,article,"SELECT id,title,legacy_sync_id FROM discussion JOIN article_discussion ON id=discussion WHERE article=? ORDER BY id")?,
             messages:rows(&tx,article,"SELECT id,m.discussion,role,body,legacy_sync_id FROM message m JOIN article_discussion a ON m.discussion=a.discussion WHERE article=? ORDER BY id")?,
-            items:rows(&tx,article,"SELECT id,chapter,position,idea,discussion,message FROM chapter_item WHERE article=? ORDER BY chapter,position")?,
+            items:rows(&tx,article,"SELECT id,chapter,position,idea,discussion,message,source,passage FROM chapter_item WHERE article=? ORDER BY chapter,position")?,
         })
     }
 }
