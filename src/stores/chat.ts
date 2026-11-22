@@ -125,8 +125,6 @@ interface ChatState {
   setEditorSelectionQuote: (quote: PendingQuote | null) => void
   clearEditorSelectionQuote: () => void
 
-  onboardingPromptDraft: string | null
-  setOnboardingPromptDraft: (prompt: string | null) => void
 
   // === 新增：会话管理 ===
   // 当前会话
@@ -146,6 +144,11 @@ interface ChatState {
 }
 
 let nextTemporaryChatId = -1
+// Native reads can finish after the user has opened a different discussion.
+// Restoring a previous session is allowed only until the first explicit choice.
+let conversationNavigationRevision = 0
+let mayRestoreConversation = true
+let conversationListRevision = 0
 
 const useChatStore = create<ChatState>((set, get) => ({
   reasoningOverride: null,
@@ -309,26 +312,24 @@ const useChatStore = create<ChatState>((set, get) => ({
     set({ editorSelectionQuote: null })
   },
 
-  onboardingPromptDraft: null,
-  setOnboardingPromptDraft: (prompt: string | null) => {
-    set({ onboardingPromptDraft: prompt })
-  },
 
   chats: [],
   // 兼容旧代码：init 方法现在会初始化会话列表并切换到第一个会话
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   init: async (_tagId: number) => {
-    set({ isTemporaryConversation: false })
+    const revision = conversationNavigationRevision
     // 子组件的 effect 可能早于布局初始化执行，查询会话前必须等待所有表和迁移就绪。
     await initAllDatabases()
     // 先初始化会话列表
     await get().initConversations()
 
+    if (revision !== conversationNavigationRevision || get().isTemporaryConversation) return
+
     const { currentConversationId, conversations } = get()
 
     // 如果没有当前会话
     if (!currentConversationId) {
-      if (conversations.length > 0) {
+      if (mayRestoreConversation && conversations.length > 0) {
         // 有历史会话，切换到第一个
         await get().switchConversation(conversations[0].id)
       }
@@ -336,8 +337,9 @@ const useChatStore = create<ChatState>((set, get) => ({
     } else {
       // 加载当前会话的聊天记录
       const data = await getChatsByConversation(currentConversationId)
-      set({ chats: data })
+      if (revision === conversationNavigationRevision && get().currentConversationId === currentConversationId) set({ chats: data })
     }
+    mayRestoreConversation = false
   },
   insert: async (chat) => {
     const { currentConversationId, isTemporaryConversation } = get()
@@ -572,21 +574,26 @@ const useChatStore = create<ChatState>((set, get) => ({
   isTemporaryConversation: false,
 
   initConversations: async () => {
+    const revision = ++conversationListRevision
     const { getAllConversations } = await import('@/db/conversations')
     const conversations = await getAllConversations()
-    set({ conversations })
+    if (revision === conversationListRevision) set({ conversations })
   },
 
   createConversation: async (title = '新对话') => {
+    const revision = ++conversationNavigationRevision
+    mayRestoreConversation = false
     const { createConversation: createConv } = await import('@/db/conversations')
     const id = await createConv(title)
     // 设置为当前会话并刷新会话列表
-    set({ currentConversationId: id, isTemporaryConversation: false, reasoningOverride: null })
+    if (revision === conversationNavigationRevision) set({ currentConversationId: id, isTemporaryConversation: false, reasoningOverride: null })
     await get().initConversations()
     return id
   },
 
   switchConversation: async (id: number) => {
+    const revision = ++conversationNavigationRevision
+    mayRestoreConversation = false
     const previousConversationId = get().currentConversationId
     if (previousConversationId && previousConversationId !== id) {
       const { scheduleConversationMemoryExtraction } = await import('@/lib/memory/auto-memory')
@@ -595,9 +602,11 @@ const useChatStore = create<ChatState>((set, get) => ({
     // 先同步消息数量，确保 messageCount 与实际消息数量一致
     const { syncConversationMessageCount } = await import('@/db/conversations')
     await syncConversationMessageCount(id)
+    if (revision !== conversationNavigationRevision) return
     // 然后加载消息
     const { getChatsByConversation } = await import('@/db/chats')
     const data = await getChatsByConversation(id)
+    if (revision !== conversationNavigationRevision) return
     set({
       currentConversationId: id,
       reasoningOverride: previousConversationId === id ? get().reasoningOverride : null,
@@ -670,6 +679,8 @@ const useChatStore = create<ChatState>((set, get) => ({
   },
 
   startNewConversation: async () => {
+    const revision = ++conversationNavigationRevision
+    mayRestoreConversation = false
     const { currentConversationId } = get()
     if (currentConversationId) {
       const { scheduleConversationMemoryExtraction } = await import('@/lib/memory/auto-memory')
@@ -680,6 +691,7 @@ const useChatStore = create<ChatState>((set, get) => ({
     if (currentConversationId) {
       const { getConversation } = await import('@/db/conversations')
       const currentConv = await getConversation(currentConversationId)
+      if (revision !== conversationNavigationRevision) return
       if (currentConv && currentConv.messageCount === 0) {
         // 空会话，直接删除
         const { deleteConversation: deleteConv } = await import('@/db/conversations')
@@ -688,6 +700,7 @@ const useChatStore = create<ChatState>((set, get) => ({
       // 刷新会话列表
       await get().initConversations()
     }
+    if (revision !== conversationNavigationRevision) return
 
     // 清空聊天，不立即创建新会话
     // 等到用户发送第一条消息时才创建会话
@@ -707,6 +720,8 @@ const useChatStore = create<ChatState>((set, get) => ({
   },
 
   startTemporaryConversation: () => {
+    conversationNavigationRevision += 1
+    mayRestoreConversation = false
     set({
       currentConversationId: null,
       chats: [],

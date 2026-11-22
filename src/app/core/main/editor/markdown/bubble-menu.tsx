@@ -110,6 +110,7 @@ const KEYBOARD_SELECTION_KEYS = new Set([
 interface BubbleMenuProps {
   pluginsEnabled?: boolean
   editor: Editor
+  onAIDiscuss?: () => void
   onAIPolish?: () => void
   onAIConcise?: () => void
   onAIExpand?: () => void
@@ -182,6 +183,7 @@ function isKeyboardSelectionIntent(event: KeyboardEvent): boolean {
 export function BubbleMenu({
   pluginsEnabled = false,
   editor,
+  onAIDiscuss,
   onAIPolish,
   onAIConcise,
   onAIExpand,
@@ -815,6 +817,7 @@ export function BubbleMenu({
               ref={aiSubmenuRef}
               className="absolute top-full mt-1 min-w-36 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 data-right-edge:right-0 data-right-edge:left-auto data-right-edge:translate-x-0 data-bottom-edge:top-full data-bottom-edge:mt-1 data-bottom-edge:translate-y-0"
             >
+              <Button type="button" variant="ghost" size="sm" className="w-full justify-start" onClick={() => { setShowAISubmenu(false); onAIDiscuss?.() }}>讨论这段</Button>
               <Button type="button" variant="ghost" size="sm" className="w-full justify-start" onClick={() => { setShowAISubmenu(false); onAIPolish?.() }}>
                 <Sparkles data-icon="inline-start" /><span>{t('bubbleMenu.polish')}</span>
               </Button>

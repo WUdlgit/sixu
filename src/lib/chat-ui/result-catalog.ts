@@ -19,7 +19,7 @@ const definitions = {
     description: 'Group related result information.',
   },
   Text: { props: z.strictObject({ text: z.string().max(6_000) }), description: 'Plain text result explanation.' },
-  Markdown: { props: z.strictObject({ text: z.string().max(12_000) }), description: 'Read-only Markdown explanation, rendered with NoteGen.' },
+  Markdown: { props: z.strictObject({ text: z.string().max(12_000) }), description: 'Read-only Markdown explanation, rendered with Sixu.' },
   Heading: {
     props: z.strictObject({ text: z.string().min(1).max(200), level: z.number().int().min(2).max(4).optional() }),
     description: 'A short heading for related results.',

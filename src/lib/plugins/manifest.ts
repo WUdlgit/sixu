@@ -502,7 +502,7 @@ export function assertPluginCompatibility(
     throw new PluginError('Incompatible', `Plugin does not support ${options.platform}`)
   }
   if (compareSemver(options.appVersion, manifest.minAppVersion) < 0) {
-    throw new PluginError('Incompatible', `Plugin requires NoteGen ${manifest.minAppVersion} or newer`)
+    throw new PluginError('Incompatible', `Plugin requires Sixu ${manifest.minAppVersion} or newer`)
   }
   if (!satisfiesSemverRange(options.apiVersion ?? PLUGIN_API_VERSION, manifest.apiVersion)) {
     throw new PluginError('Incompatible', `Plugin API ${manifest.apiVersion} is not supported`)

@@ -609,7 +609,7 @@ async function getCurrentWorkspaceSnapshot(): Promise<CurrentWorkspaceSnapshot> 
   return {
     id: workspaceId,
     key: workspaceKey,
-    name: getWorkspaceDisplayName(workspace.isCustom ? workspace.path : '', 'NoteGen'),
+    name: getWorkspaceDisplayName(workspace.isCustom ? workspace.path : '', 'Sixu'),
     root,
   }
 }

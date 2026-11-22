@@ -21,6 +21,7 @@ import { codeHighlighter } from '@/lib/code-highlighter'
 import type { AgentArtifactPaths } from '@/lib/agent/artifacts'
 import { ArtifactLink, ArtifactLinksContext, EMPTY_ARTIFACT_LINKS, artifactLinkIndex } from './artifact-link'
 import { remarkArtifacts } from './remark-artifacts'
+import { ReadableMarkdownTable } from './readable-markdown-table'
 import 'katex/dist/katex.min.css'
 import 'streamdown/styles.css'
 import './streamdown-renderer.css'
@@ -144,6 +145,10 @@ const components: Components = {
   span: ColoredText as Components['span'],
   mark: ColoredHighlight as Components['mark'],
 }
+const interactiveComponents: Components = {
+  ...components,
+  table: ReadableMarkdownTable as Components['table'],
+}
 const previewComponents: Components = {
   ...components,
   img: (({ alt }: ComponentProps<'img'>) => <span>{alt}</span>) as Components['img'],
@@ -183,7 +188,7 @@ export function StreamdownRenderer({
           <Streamdown
           key={`${artifactKey}:${interactive ? 'interactive' : 'preview'}`}
           animated={streaming ? streamingAnimation : false}
-          components={deferImages ? exportComponents : interactive ? components : previewComponents}
+          components={deferImages ? exportComponents : interactive ? interactiveComponents : previewComponents}
           allowedTags={deferImages ? exportTags : colorTags}
           rehypePlugins={deferImages ? exportRehypePlugins : undefined}
           controls={interactive && interactiveCodeBlocks ? interactiveControls : false}

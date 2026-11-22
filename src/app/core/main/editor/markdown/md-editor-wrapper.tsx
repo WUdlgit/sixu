@@ -16,7 +16,7 @@ import {
 import { Store } from '@tauri-apps/plugin-store'
 import { useShallow } from 'zustand/react/shallow'
 import useSettingStore, { useSettingsHydrationStore } from '@/stores/setting'
-import { useSidebarStore } from '@/stores/sidebar'
+import { useWritingWorkspace } from '@/stores/writing-workspace'
 import {
   editorPathsReferToSameFile,
   getCurrentEditorWorkspaceRoot,
@@ -216,14 +216,14 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
     return () => { disposed = true }
   }, [enableOutline, filePath, workspacePath])
 
-  const sidebarOutlineOpen = useSidebarStore(state => state.leftSidebarVisible && state.leftSidebarTab === 'outline')
+  const sidebarOutlineOpen = useWritingWorkspace(state => state.toolDrawer === 'outline')
   const handleToggleOutline = useCallback(() => {
     if (!settingsReady) return
 
     if (outlinePlacement === 'sidebar') {
-      const sidebar = useSidebarStore.getState()
-      void sidebar.setLeftSidebarTab(sidebarOutlineOpen ? 'files' : 'outline')
-      if (!sidebar.leftSidebarVisible) void sidebar.toggleLeftSidebar()
+      const workspace = useWritingWorkspace.getState()
+      if (workspace.toolDrawer === 'outline') workspace.closeToolDrawer()
+      else workspace.openToolDrawer('outline')
       return
     }
     setOutlineOpen(current => {
@@ -480,7 +480,7 @@ export function MdEditor({ tabContentsRef, filePath, isActive, disabled = false 
   ) : null
 
   return (
-    <div id={isActive ? "onboarding-target-editor-content" : undefined} className="relative flex h-full w-full flex-1 min-w-0">
+    <div className="relative flex h-full w-full flex-1 min-w-0">
       {/* Pull loading overlay */}
       {isThisEditorPulling && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">

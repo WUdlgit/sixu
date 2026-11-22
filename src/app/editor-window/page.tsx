@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { listen } from '@tauri-apps/api/event'
+import { emitTo, listen } from '@tauri-apps/api/event'
 import { platform } from '@tauri-apps/plugin-os'
 import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { Store } from '@tauri-apps/plugin-store'
@@ -64,12 +64,13 @@ export default function EditorWindowPage() {
 
   const queueSave = useCallback((nextContent: string) => {
     const currentSession = sessionRef.current
-    if (!currentSession || nextContent === savedContentRef.current) return
+    if (!currentSession) return
     const generation = ++saveGenerationRef.current
     setSaving(true)
     saveQueueRef.current = saveQueueRef.current
       .catch(() => undefined)
       .then(async () => {
+        if (nextContent === savedContentRef.current) return
         if (!await exists(currentSession.absolutePath)) {
           throw new Error(t('fileMissing'))
         }
@@ -107,6 +108,24 @@ export default function EditorWindowPage() {
     }
     await removeEditorWindowSession(currentSession.id)
     await getCurrentWindow().destroy()
+  }, [queueSave])
+
+  useEffect(() => {
+    const editorWindow = getCurrentWindow()
+    const registration = editorWindow.listen<string>('sixu-editor-flush-request', async ({ payload }) => {
+      let saved = false
+      try {
+        if (sessionRef.current && !closingRef.current && prepareActiveEditorDeactivation()) {
+          queueSave(contentRef.current)
+          await saveQueueRef.current
+          saved = savedContentRef.current === contentRef.current
+        }
+      } finally {
+        await emitTo('main', 'sixu-editor-flush-result', { requestId: payload, label: editorWindow.label, saved })
+      }
+    })
+    void registration.catch(error => console.error('Editor quit listener failed:', error))
+    return () => { void registration.then(stop => stop(), () => undefined) }
   }, [queueSave])
 
   const discardAndClose = useCallback(async () => {

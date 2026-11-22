@@ -26,7 +26,7 @@ export function TodoEditTrigger({ mark, className, children }: TodoEditTriggerPr
   const addTab = useArticleStore((state) => state.addTab)
   const setActiveTabId = useArticleStore((state) => state.setActiveTabId)
   const setActiveFilePath = useArticleStore((state) => state.setActiveFilePath)
-  const { centerPanelVisible, showCenterPanel } = useSidebarStore()
+  const { showCenterPanel } = useSidebarStore()
 
   const handleOpen = useCallback(async () => {
     if (isMobile) {
@@ -47,10 +47,8 @@ export function TodoEditTrigger({ mark, className, children }: TodoEditTriggerPr
       await addTab(recordTab)
     }
     await setActiveFilePath('')
-    if (!centerPanelVisible) {
-      await showCenterPanel()
-    }
-  }, [addTab, centerPanelVisible, isMobile, isMultiSelectMode, mark, openTabs, setActiveFilePath, setActiveMarkId, setActiveTabId, showCenterPanel, t])
+    await showCenterPanel()
+  }, [addTab, isMobile, isMultiSelectMode, mark, openTabs, setActiveFilePath, setActiveMarkId, setActiveTabId, showCenterPanel, t])
 
   return (
     <>

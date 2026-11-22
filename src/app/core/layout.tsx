@@ -49,9 +49,11 @@ import { PluginHostBridge } from "@/components/plugins/plugin-host-bridge"
 import { PluginDialogHost } from "@/components/plugins/plugin-dialog-host"
 import { DesktopScreenshotBridge } from "@/components/desktop-screenshot-bridge"
 import useChatStore from '@/stores/chat'
+import usePromptStore from '@/stores/prompt'
 import { recordStartupEvent, type StartupPhase } from '@/lib/sixu/startup-diagnostics'
-import { ensureDefaultLocalBackup } from '@/lib/sixu/data-safety'
+import { ensureDefaultLocalBackup } from '@/lib/sixu/default-backup'
 import { DataRecoveryBanner } from '@/components/sixu/data-recovery-banner'
+import { useWritingWorkspace } from '@/stores/writing-workspace'
 
 export default function RootLayout({
   children,
@@ -115,8 +117,12 @@ export default function RootLayout({
           continue
         }
 
-        await articleStore.setActiveFilePath(resolvedPath)
-        openedCount += 1
+        await articleStore.setActiveFilePath(resolvedPath, true, { createIfMissing: false })
+        if (useArticleStore.getState().activeFilePath === resolvedPath) {
+          useWritingWorkspace.getState().setSurface('document')
+          useWritingWorkspace.getState().setSection('draft')
+          openedCount += 1
+        }
       }
 
       if (openedCount > 0 && pathname !== '/core/main') {
@@ -209,12 +215,12 @@ export default function RootLayout({
 
     const showSidebarTab = async (tab: 'files' | 'notes') => {
       await navigateToMain()
-
-      const sidebar = useSidebarStore.getState()
-      if (!sidebar.leftSidebarVisible) {
-        await sidebar.toggleLeftSidebar()
+      const workspace = useWritingWorkspace.getState()
+      if (tab === 'notes') {
+        workspace.setLibraryTab('sources')
+        return
       }
-      await useSidebarStore.getState().setLeftSidebarTab(tab)
+      workspace.openToolDrawer('files')
     }
 
     const togglePin = async () => {
@@ -238,9 +244,8 @@ export default function RootLayout({
     const handleTrayAction = async (action: string) => {
       switch (action) {
         case 'new-note':
-          await showSidebarTab('files')
-          await ensureFileTreeLoaded()
-          await useArticleStore.getState().newFile()
+          await navigateToMain()
+          useWritingWorkspace.getState().requestNewArticle()
           break
         case 'new-folder':
           await showSidebarTab('files')
@@ -364,7 +369,11 @@ export default function RootLayout({
       try {
         // Mount data-dependent panels only after local reads succeed. A rejected
         // native call must never look like an empty user library.
-        await runStage('settings', initSettingData)
+        await runStage('settings', async () => {
+          await initSettingData()
+          // Persisted prompt data is migrated before any AI request can read it.
+          await usePromptStore.getState().initPromptData()
+        })
         await runStage('database', initAllDatabases)
         await runStage('history', () => useChatStore.getState().initConversations())
         await runStage('notes', () => useArticleStore.getState().loadFileTree({ skipRemoteSync: true }))
@@ -477,7 +486,7 @@ export default function RootLayout({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // 搜索快捷键：Cmd+F (macOS) 或 Ctrl+F (Windows/Linux)
-      if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'f') {
         if (e.defaultPrevented) return
 
         // 检查焦点是否在编辑器内
@@ -527,7 +536,7 @@ export default function RootLayout({
     >
       <TextSizeProvider>
         <TitleBar />
-        <main className="flex flex-1 flex-col overflow-hidden w-full h-[calc(100vh-36px)] mt-9">
+        <main className={`flex flex-1 flex-col overflow-hidden w-full ${pathname === '/core/main' ? 'h-dvh' : 'h-[calc(100dvh-36px)] mt-9'}`}>
           {startupStatus === 'ready' ? children : (
             <section role={startupStatus === 'error' ? 'alert' : 'status'} className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
               <h1 className="text-xl font-semibold">{startupStatus === 'error' ? '本地数据加载失败' : '正在加载本地数据'}</h1>

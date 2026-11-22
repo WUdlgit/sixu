@@ -309,7 +309,7 @@ class OcrPlugin: Plugin, UIDocumentPickerDelegate {
 
         if #available(iOS 14.2, *) {
             guard url.startAccessingSecurityScopedResource() else {
-                throw OcrFailure(message: "NoteGen could not restore access to the selected folder.")
+                throw OcrFailure(message: "Sixu could not restore access to the selected folder.")
             }
         }
 
@@ -395,7 +395,7 @@ class OcrPlugin: Plugin, UIDocumentPickerDelegate {
             return
         }
         guard url.startAccessingSecurityScopedResource() else {
-            invoke.reject("NoteGen could not access the selected folder.")
+            invoke.reject("Sixu could not access the selected folder.")
             return
         }
 

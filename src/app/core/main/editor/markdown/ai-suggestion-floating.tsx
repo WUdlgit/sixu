@@ -15,6 +15,9 @@ interface AISuggestionFloatingProps {
 }
 
 interface SuggestionData {
+  editor?: Editor
+  apply?: () => boolean
+  discard?: () => void
   originalText: string
   suggestedText: string
   type: string
@@ -83,6 +86,7 @@ function calculateFloatingPosition(
 export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFloatingProps) {
   const t = useTranslations('editor')
   const tCommon = useTranslations()
+  const [reviewError, setReviewError] = useState('')
   const [suggestion, setSuggestion] = useState<SuggestionData | null>(null)
   const [position, setPosition] = useState({ top: 0, left: 0 })
   const [isVisible, setIsVisible] = useState(false)
@@ -100,14 +104,14 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
   }, [suggestion])
 
   useEffect(() => {
-    setAiSuggestionShortcutVisible(isVisible)
+    setAiSuggestionShortcutVisible(isVisible && !suggestion?.originalPreserved)
     onPendingChange?.(isVisible)
 
     return () => {
       setAiSuggestionShortcutVisible(false)
       onPendingChange?.(false)
     }
-  }, [isVisible, onPendingChange])
+  }, [isVisible, onPendingChange, suggestion?.originalPreserved])
 
   useEffect(() => {
     return () => {
@@ -120,6 +124,7 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
   useEffect(() => {
     return () => {
       clearAiSuggestionHighlight(editor)
+      latestSuggestionRef.current?.discard?.()
     }
   }, [editor])
 
@@ -172,12 +177,15 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
     if (!editor) return
 
     const handleStartStreaming = (data: {
+      editor?: Editor
       originalText: string
       type: string
       position: { top: number; left: number; right: number; bottom: number }
       controller?: AbortController
       originalPreserved?: boolean
     }) => {
+      if (data.editor && data.editor !== editor) return
+      setReviewError('')
       clearAiSuggestionHighlight(editor)
       anchorPositionRef.current = data.position
       setSuggestion({
@@ -196,17 +204,21 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
     }
 
     const handleUpdateThinkingContent = (data: {
+      editor?: Editor
       thinkingText: string
       position: { top: number; left: number; right: number; bottom: number }
     }) => {
+      if (data.editor && data.editor !== editor) return
       anchorPositionRef.current = anchorPositionRef.current || data.position
       setThinkingText(data.thinkingText)
     }
 
     const handleUpdateContent = (data: {
+      editor?: Editor
       suggestedText: string
       position: { top: number; left: number; right: number; bottom: number }
     }) => {
+      if (data.editor && data.editor !== editor) return
       anchorPositionRef.current = anchorPositionRef.current
         ? {
             ...anchorPositionRef.current,
@@ -225,6 +237,7 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
     }
 
     const handleStreamingComplete = (data?: SuggestionData & PositionData) => {
+      if (data?.editor && data.editor !== editor) return
       if (data) {
         anchorPositionRef.current = data.position
         setAiSuggestionHighlight(editor, data.generatedRange)
@@ -233,6 +246,7 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
           suggestedText: data.suggestedText,
           type: data.type,
           generatedRange: data.generatedRange,
+          originalPreserved: data.originalPreserved, apply: data.apply, discard: data.discard,
         })
         setIsVisible(true)
       } else {
@@ -242,7 +256,7 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
       }
 
       setIsStreaming(false)
-      setAbortController(null)
+      if (!data?.originalPreserved) setAbortController(null)
     }
 
     const handleAbortStreaming = () => {
@@ -254,6 +268,7 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
       setAbortController(null)
 
       const current = latestSuggestionRef.current
+      current?.discard?.()
       clearAiSuggestionHighlight(editor)
       if (current && !current.originalPreserved && !editor.isDestroyed) {
         editor.chain()
@@ -302,7 +317,12 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
   }, [editor, abortController])
 
   const handleAccept = useCallback(() => {
-    if (editor.isDestroyed || !latestSuggestionRef.current || latestSuggestionRef.current.originalPreserved) return
+    if (editor.isDestroyed || !latestSuggestionRef.current) return
+    const current = latestSuggestionRef.current
+    if (current.originalPreserved) {
+      if (!current.apply?.()) { setReviewError('原文或文章位置已变化，请取消并重新生成建议。'); return }
+      setAbortController(null)
+    }
     const { selection, tr } = editor.state
     // Text selections must live inside text blocks, never on a list boundary.
     // Preserve the insertion command's cursor unless it needs repairing.
@@ -322,6 +342,7 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
     const current = latestSuggestionRef.current
     if (!current) return
     if (current.originalPreserved) {
+      current.discard?.()
       abortController?.abort()
       anchorPositionRef.current = null
       setThinkingText('')
@@ -374,6 +395,9 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
       if (event.defaultPrevented || event.isComposing) {
         return
       }
+      // A proposal must not consume Enter intended for the chat/composer.
+      // Focused confirmation buttons retain their native Enter/Space behavior.
+      if (latestSuggestionRef.current?.originalPreserved && event.key === 'Enter') return
 
       if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
         event.preventDefault()
@@ -463,6 +487,8 @@ export function AISuggestionFloating({ editor, onPendingChange }: AISuggestionFl
           {suggestion.suggestedText}
         </div>
       ) : null}
+      {!isStreaming && suggestion?.originalPreserved && <div className="sixu-selection-comparison"><p>原文</p><pre>{suggestion.originalText}</pre><p>建议 · 确认后替换</p><pre>{suggestion.suggestedText}</pre></div>}
+      {reviewError && <p role="alert" className="px-3 py-2 text-xs text-destructive">{reviewError}</p>}
       <div className="flex items-center gap-2 px-3 py-2.5">
         {isStreaming ? (
           <Loader2 className="size-4 animate-spin text-primary" />

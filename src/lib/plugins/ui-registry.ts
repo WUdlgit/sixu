@@ -19,6 +19,8 @@ import {
 } from '@notegen/plugin-api'
 import { usePluginStore } from '@/stores/plugins'
 import { useSidebarStore } from '@/stores/sidebar'
+import { useWritingWorkspace } from '@/stores/writing-workspace'
+import { resolveWorkspacePanels } from '@/lib/sixu/workspace-layout'
 import useArticleStore from '@/stores/article'
 import { useSettingsDialogStore } from '@/stores/settings-dialog'
 import { getPluginManifestFingerprint } from './internal-types'
@@ -368,7 +370,10 @@ export async function openPluginView(pluginId: string, viewId: string, assertCur
   let applying = false
   const cancel = () => { if (!applying) cancelled = true }
   const stopSidebar = useSidebarStore.subscribe((state, previous) => {
-    if (state.leftSidebarVisible !== previous.leftSidebarVisible || state.rightSidebarVisible !== previous.rightSidebarVisible || state.leftSidebarTab !== previous.leftSidebarTab) cancel()
+    if (state.leftSidebarVisible !== previous.leftSidebarVisible || state.leftSidebarTab !== previous.leftSidebarTab) cancel()
+  })
+  const stopWorkspace = useWritingWorkspace.subscribe((state, previous) => {
+    if (state.surface !== previous.surface || state.discussionOpen !== previous.discussionOpen || state.toolDrawer !== previous.toolDrawer) cancel()
   })
   const stopUi = usePluginUiStore.subscribe((state, previous) => {
     if (state.activeRightView !== previous.activeRightView) cancel()
@@ -404,20 +409,21 @@ export async function openPluginView(pluginId: string, viewId: string, assertCur
     await apply(() => useArticleStore.getState().setActiveFilePath('', true, { deactivationAlreadyPrepared: true }))
     guard()
   } else if (view.location === 'left-sidebar') {
-    if (!sidebar.leftSidebarVisible) await apply(() => sidebar.toggleLeftSidebar())
+    apply(() => useWritingWorkspace.getState().openToolDrawer(key))
     guard()
     await apply(() => sidebar.setLeftSidebarTab(key))
   } else if (view.location === 'right-sidebar') {
-    if (!sidebar.rightSidebarVisible) await apply(() => sidebar.toggleRightSidebar())
-    guard()
-    apply(() => usePluginUiStore.getState().setActiveRightView(key))
+    apply(() => {
+      usePluginUiStore.getState().setActiveRightView(key)
+      useWritingWorkspace.getState().setDiscussionOpen(true)
+    })
   } else if (view.location.startsWith('title-bar-') || isEmbeddedViewLocation(view.location)) {
     apply(() => usePluginUiStore.getState().setTitleBarVisible(key, true))
   } else throw new PluginError('InvalidPath', `Unsupported plugin view location: ${view.location}`)
   guard()
   usePluginUiStore.getState().requestFocus(key)
   } finally {
-    stopSidebar(); stopUi(); stopSettings()
+    stopSidebar(); stopWorkspace(); stopUi(); stopSettings()
     if (typeof document !== 'undefined') { document.removeEventListener('pointerdown', cancel, true); document.removeEventListener('keydown', cancel, true) }
   }
 }
@@ -466,7 +472,10 @@ export async function closePluginView(pluginId: string, viewId: string): Promise
       }
     }
   }
-  else if (view.location === 'left-sidebar' && useSidebarStore.getState().leftSidebarTab === key) await useSidebarStore.getState().setLeftSidebarTab('files')
+  else if (view.location === 'left-sidebar') {
+    if (useWritingWorkspace.getState().toolDrawer === key) useWritingWorkspace.getState().closeToolDrawer()
+    if (useSidebarStore.getState().leftSidebarTab === key) await useSidebarStore.getState().setLeftSidebarTab('files')
+  }
 }
 
 export function getPluginViewState(pluginId: string, viewId: string): PluginViewState {
@@ -479,8 +488,8 @@ export function getPluginViewState(pluginId: string, viewId: string): PluginView
     : view.location === 'settings' ? settings.open && settings.activeSection === `plugin:${pluginId}` && usePluginStore.getState().isEnabled(pluginId)
     : view.location.startsWith('title-bar-') ? !state.hiddenTitleBarViews.includes(key)
     : (view.location as string) === 'editor-tab' ? useArticleStore.getState().activeTabId === pluginEditorTabPath(pluginId, viewId) && usePluginStore.getState().isEnabled(pluginId)
-    : view.location === 'left-sidebar' ? sidebar.leftSidebarVisible && sidebar.leftSidebarTab === key
-      : view.location === 'right-sidebar' ? sidebar.rightSidebarVisible && state.activeRightView === key
+    : view.location === 'left-sidebar' ? useWritingWorkspace.getState().toolDrawer === key
+      : view.location === 'right-sidebar' ? resolveWorkspacePanels(sidebar.leftSidebarVisible, useWritingWorkspace.getState()).right && state.activeRightView === key
         : false
   return { id: viewId, location: view.location, visible: visible && isPluginDisplayVisible(usePluginStore.getState().deviceSettings, pluginId, view.location), ...(isEmbeddedViewLocation(view.location) && state.embeddedContexts[key] ? { contextId: state.embeddedContexts[key], ...(state.embeddedTargets[key] ? { target: state.embeddedTargets[key] } : {}) } : {}) }
 }
@@ -502,9 +511,10 @@ export function onPluginViewChange(pluginId: string, listener: (state: PluginVie
   const stopUi = usePluginUiStore.subscribe(emitChanges)
   const stopTabs = useArticleStore.subscribe(emitChanges)
   const stopSidebar = useSidebarStore.subscribe(emitChanges)
+  const stopWorkspace = useWritingWorkspace.subscribe(emitChanges)
   const stopPreferences = usePluginStore.subscribe(emitChanges)
   const stopSettings = useSettingsDialogStore.subscribe(emitChanges)
-  return { dispose: () => { stopUi(); stopTabs(); stopSidebar(); stopPreferences(); stopSettings() } }
+  return { dispose: () => { stopUi(); stopTabs(); stopSidebar(); stopWorkspace(); stopPreferences(); stopSettings() } }
 }
 
 export function closePluginDialog(pluginId: string, id: string): void {

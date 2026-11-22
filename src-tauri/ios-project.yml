@@ -10,7 +10,7 @@ configs:
 settingGroups:
   app:
     base:
-      PRODUCT_NAME: NoteGen
+      PRODUCT_NAME: Sixu
       PRODUCT_BUNDLE_IDENTIFIER: com.codexu.NoteGen
       DEVELOPMENT_TEAM: RGZC4ZTJMU
 targetTemplates:
@@ -59,10 +59,10 @@ targets:
         UIStatusBarStyle: UIStatusBarStyleDefault
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSCameraUsageDescription: NoteGen 需要访问相机以支持拍照和图片记录功能。
-        NSMicrophoneUsageDescription: NoteGen 需要访问麦克风以支持语音录音和语音转文字功能。
-        NSPhotoLibraryAddUsageDescription: NoteGen 需要保存图片到相册。
-        NSPhotoLibraryUsageDescription: NoteGen 需要访问相册以支持图片上传和图片记录功能。
+        NSCameraUsageDescription: 思序需要访问相机以支持拍照和图片记录功能。
+        NSMicrophoneUsageDescription: 思序需要访问麦克风以支持语音录音和语音转文字功能。
+        NSPhotoLibraryAddUsageDescription: 思序需要保存图片到相册。
+        NSPhotoLibraryUsageDescription: 思序需要访问相册以支持图片上传和图片记录功能。
         NSUbiquitousContainers:
           iCloud.com.codexu.NoteGen:
             NSUbiquitousContainerIsDocumentScopePublic: true

@@ -214,7 +214,7 @@ class CloudFolderPlugin(private val activity: Activity) : Plugin(activity) {
         runAsync(invoke) {
             val args = invoke.parseArgs(AndroidCloudFolderRootArgs::class.java)
             val base = resolveBase(args.rootUri, args.scope, true)
-                ?: throw IllegalStateException("Unable to create the NoteGen sync directory")
+                ?: throw IllegalStateException("Unable to create the Sixu sync directory")
             val manifest = findChild(base, "provider.json")
             if (manifest == null) {
                 writeBytes(
@@ -223,7 +223,7 @@ class CloudFolderPlugin(private val activity: Activity) : Plugin(activity) {
                     "{\n  \"format\": \"notegen-cloud-folder-sync\",\n  \"version\": 1\n}\n".toByteArray()
                 )
             } else if (!manifest.isFile) {
-                throw IllegalStateException("The NoteGen sync manifest is not a file")
+                throw IllegalStateException("The Sixu sync manifest is not a file")
             }
             val probeName = ".notegen-probe-${UUID.randomUUID()}.tmp"
             val probeBytes = UUID.randomUUID().toString().toByteArray()
@@ -241,7 +241,7 @@ class CloudFolderPlugin(private val activity: Activity) : Plugin(activity) {
             synchronized(folderOperationLock(args.rootUri, args.scope)) {
                 val segments = normalizedSegments(args.key)
                 val base = resolveBase(args.rootUri, args.scope, true)
-                    ?: throw IllegalStateException("Unable to create the NoteGen sync directory")
+                    ?: throw IllegalStateException("Unable to create the Sixu sync directory")
                 val parent = resolveDirectory(base, segments.dropLast(1), true)
                     ?: throw IllegalStateException("Unable to create the cloud folder path")
                 val bytes = Base64.decode(args.contentBase64, Base64.DEFAULT)

@@ -1,3 +1,4 @@
+import { noteGenModelKeys } from '@/app/model-config'
 import { toast } from "@/hooks/use-toast";
 import { Store } from "@tauri-apps/plugin-store";
 import type OpenAI from 'openai';
@@ -19,8 +20,7 @@ import fallbackCommonMessages from '../../../messages/common/zh.json';
 /**
  * 获取当前的prompt内容
  */
-export async function getPromptContent(): Promise<string> {
-  const store = await Store.load('store.json')
+async function readSelectedPrompt(store: Store): Promise<string> {
   const currentPromptId = await store.get<string>('currentPromptId')
   let promptContent = ''
   
@@ -34,7 +34,12 @@ export async function getPromptContent(): Promise<string> {
     }
   }
   
-  return [promptContent, await getWritingGuidance()].filter(Boolean).join('\n\n')
+  return promptContent
+}
+
+export async function getPromptContent(): Promise<string> {
+  const store = await Store.load('store.json')
+  return [await readSelectedPrompt(store), await getWritingGuidance()].filter(Boolean).join('\n\n')
 }
 
 /**
@@ -44,7 +49,7 @@ export async function getSystemPromptContent(): Promise<string> {
   const store = await Store.load('store.json')
   const extension = await store.get<string>('agentSystemPromptExtension')
   if (typeof extension === 'string') {
-    return [extension.trim(), await getWritingGuidance()].filter(Boolean).join('\n\n')
+    return [extension.trim(), await readSelectedPrompt(store), await getWritingGuidance()].filter(Boolean).join('\n\n')
   }
 
   const legacySystemPrompt = await store.get<string>('systemPrompt')
@@ -56,7 +61,7 @@ export async function getSystemPromptContent(): Promise<string> {
   await store.set('agentSystemPromptExtension', migratedExtension)
   await store.set('agentCorePromptVersion', AGENT_CORE_PROMPT_VERSION)
   await store.save()
-  return [migratedExtension, await getWritingGuidance()].filter(Boolean).join('\n\n')
+  return [migratedExtension, await readSelectedPrompt(store), await getWritingGuidance()].filter(Boolean).join('\n\n')
 }
 
 /**
@@ -90,6 +95,7 @@ export async function getAISettingsByModelId(
 
   // 在新的数据结构中，需要找到包含指定模型ID的配置
   for (const config of aiConfigs) {
+    if (noteGenModelKeys.includes(config.key)) continue
     if (hideBuiltInOpenAI && isBuiltInOpenAIProvider(config)) {
       continue
     }

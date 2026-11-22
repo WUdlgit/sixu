@@ -246,7 +246,7 @@ export function ErrorRecovery({
       } else {
         await openPath(configDirectory)
       }
-      setActionMessage('已在文件管理器中打开数据目录。修改文件前请先退出 NoteGen 并做好备份。')
+      setActionMessage('已在文件管理器中打开数据目录。修改文件前请先退出 思序 并做好备份。')
       setActiveAction(null)
     })
   }
@@ -314,7 +314,7 @@ export function ErrorRecovery({
     void runRecovery('export-backup', async () => {
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
       const outputPath = await save({
-        title: '导出 NoteGen 完整数据备份',
+        title: '导出 思序 完整数据备份',
         defaultPath: `note-gen-full-backup-${timestamp}.zip`,
         filters: [{
           name: 'ZIP Files',
@@ -345,7 +345,7 @@ export function ErrorRecovery({
     return [
       `错误：${error.message || '未知错误'}`,
       error.digest ? `错误编号：${error.digest}` : '',
-      diagnosticContext.appVersion ? `NoteGen：${diagnosticContext.appVersion}` : '',
+      diagnosticContext.appVersion ? `Sixu：${diagnosticContext.appVersion}` : '',
       diagnosticContext.platform ? `系统：${diagnosticContext.platform} ${diagnosticContext.osVersion || ''}`.trim() : '',
       `页面：${diagnosticContext.page || window.location.href}`,
       `时间：${new Date().toISOString()}`,
@@ -650,7 +650,7 @@ export function ErrorRecovery({
                         <CircleAlertIcon />
                         <AlertTitle>本级会永久清理什么</AlertTitle>
                         <AlertDescription>
-                          删除画布、聊天、记录索引、标签、向量数据、记忆和活动记录等本地数据库内容，并重启 NoteGen。
+                          删除画布、聊天、记录索引、标签、向量数据、记忆和活动记录等本地数据库内容，并重启 思序。
                         </AlertDescription>
                       </Alert>
                       <Alert>
@@ -680,7 +680,7 @@ export function ErrorRecovery({
                             <AlertDialogHeader>
                               <AlertDialogTitle>永久删除本地数据库？</AlertDialogTitle>
                               <AlertDialogDescription>
-                                这是最后一级恢复操作。NoteGen 将关闭数据库、删除数据库文件并重启，此操作无法撤销。
+                                这是最后一级恢复操作。思序 将关闭数据库、删除数据库文件并重启，此操作无法撤销。
                               </AlertDialogDescription>
                             </AlertDialogHeader>
 

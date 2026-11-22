@@ -198,7 +198,7 @@ async function executeCanvasOperations(
 const getCanvasStateTool: AgentTool = {
   name: 'canvas_get_state',
   title: '读取当前画布',
-  description: '读取 NoteGen 当前打开的原生可视化画布，包括节点、连线、位置和设置。仅在用户要检查或操作当前画布时使用；一般性的图表、节点或连线问题不需要读取画布。',
+  description: '读取 思序 当前打开的原生可视化画布，包括节点、连线、位置和设置。仅在用户要检查或操作当前画布时使用；一般性的图表、节点或连线问题不需要读取画布。',
   category: 'canvas',
   risk: 'read',
   inputSchema: {
@@ -289,7 +289,7 @@ const createCanvasDiagramTool: AgentTool = {
 const applyCanvasOperationsTool: AgentTool = {
   name: 'canvas_apply_operations',
   title: '编辑当前画布',
-  description: '增量编辑 NoteGen 当前打开的原生可视化画布，例如更新、移动或删除已有节点和连线。创建包含多个新节点和连线的完整图表时改用 canvas_create_diagram。所有操作会先整批校验，任何参数缺失时均不写入。',
+  description: '增量编辑 思序 当前打开的原生可视化画布，例如更新、移动或删除已有节点和连线。创建包含多个新节点和连线的完整图表时改用 canvas_create_diagram。所有操作会先整批校验，任何参数缺失时均不写入。',
   category: 'canvas',
   risk: 'editor-write',
   inputSchema: {

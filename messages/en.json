@@ -62,7 +62,7 @@
   "appLock": {
     "title": "Startup password lock",
     "description": "The password lock protects the app interface only; it does not encrypt note files. Keep your password safe.",
-    "unlockDescription": "Enter your password to open NoteGen.",
+    "unlockDescription": "Enter your password to open Sixu.",
     "loading": "Loading lock settings…",
     "password": "Password",
     "currentPassword": "Current password",
@@ -93,7 +93,7 @@
     "rememberForDayDescription": "Only on this device. Password verification resumes after 24 hours."
   },
   "app": {
-    "title": "NoteGen",
+    "title": "Sixu",
     "description": "Capture first. Organize later."
   },
   "tray": {
@@ -107,7 +107,7 @@
     "window": "Window",
     "pinToggle": "Pin/Unpin",
     "hideWindow": "Hide to Tray",
-    "quit": "Quit NoteGen"
+    "quit": "Quit Sixu"
   },
   "settings": {
     "defaultModels": {
@@ -147,7 +147,7 @@
       "desc": "Here, you can configure basic application settings, including interface theme, language and other options.",
       "behavior": {
         "title": "App Behavior",
-        "desc": "Choose how NoteGen starts and what happens when you close its window",
+        "desc": "Choose how Sixu starts and what happens when you close its window",
         "close": {
           "title": "When closing the window",
           "desc": "Choose what the window close button should do",
@@ -159,17 +159,17 @@
         },
         "autostart": {
           "title": "Launch at startup",
-          "desc": "Start NoteGen automatically after you sign in",
+          "desc": "Start Sixu automatically after you sign in",
           "error": "Could not update the startup setting"
         },
         "autostartMinimized": {
           "title": "Hide window after startup launch",
-          "desc": "Hide the window only when launched at system startup and keep NoteGen running in the tray",
+          "desc": "Hide the window only when launched at system startup and keep Sixu running in the tray",
           "error": "Could not update the startup window setting"
         },
         "closePrompt": {
-          "title": "Close NoteGen?",
-          "desc": "You can keep NoteGen available in the system tray or quit the app completely.",
+          "title": "Close Sixu?",
+          "desc": "You can keep Sixu available in the system tray or quit the app completely.",
           "cancel": "Cancel",
           "minimize": "Minimize to tray",
           "quit": "Quit app"
@@ -375,7 +375,7 @@
     },
     "webClipper": {
       "title": "Web Clipper",
-      "desc": "Save page content, selections, and links from Chrome or Edge to NoteGen records.",
+      "desc": "Save page content, selections, and links from Chrome or Edge to Sixu records.",
       "serviceTitle": "Local service",
       "serviceDesc": "The clipper listens only on this device and connects automatically when the extension is available.",
       "localService": "Browser clipper service",
@@ -386,17 +386,17 @@
       "enableTitle": "Enable browser clipping",
       "enableDesc": "Allow the local browser extension to connect automatically, read tags, and save records.",
       "installTitle": "Install browser extension",
-      "installDesc": "Open the NoteGen download page to get the browser clipper for Chrome or Edge.",
+      "installDesc": "Open the clipper download page to get the browser clipper for Chrome or Edge.",
       "installAction": "Open official download",
       "installOpenFailed": "Could not open the extension download page",
       "serverErrorTitle": "Clipper service failed to start",
       "serverErrorDescription": "The port may already be in use: {error}",
       "connectionsTitle": "Paired browsers",
-      "connectionsDesc": "Manage extension installations that can save content to NoteGen on this device.",
+      "connectionsDesc": "Manage extension installations that can save content to Sixu on this device.",
       "refresh": "Refresh",
       "pairedBrowsers": "Connections",
       "pairedCount": "{count} connections",
-      "noConnections": "No browser is connected yet. Open the NoteGen Clipper extension to connect automatically.",
+      "noConnections": "No browser is connected yet. Open the browser clipper extension to connect automatically.",
       "unknownBrowser": "Unknown browser",
       "connectionMeta": "Extension {version} · Last used {time}",
       "revoke": "Revoke access",
@@ -404,7 +404,7 @@
       "revokeFailed": "Failed to revoke access",
       "loadFailed": "Failed to load clipper settings",
       "updateFailed": "Failed to update clipper settings",
-      "pairingTitle": "Allow this browser to connect to NoteGen?",
+      "pairingTitle": "Allow this browser to connect to Sixu?",
       "pairingDescription": "After approval, this extension can read your tag list and save web content as records.",
       "browser": "Browser",
       "extensionVersion": "Extension version",
@@ -419,7 +419,7 @@
     },
     "webSearch": {
       "title": "Web Search",
-      "desc": "Configure NoteGen's three-layer web search strategy. AI decides when a search is needed.",
+      "desc": "Configure Sixu's three-layer web search strategy. AI decides when a search is needed.",
       "nativeEnabled": "Enable native model search",
       "thirdPartyEnabled": "Enable third-party search",
       "basicEnabled": "Enable no-key search",
@@ -571,9 +571,9 @@
     },
     "mcp": {
       "title": "MCP",
-      "desc": "Use Model Context Protocol to connect external tools or let local AI access NoteGen.",
+      "desc": "Use Model Context Protocol to connect external tools or let local AI access Sixu.",
       "externalTab": "External MCP services",
-      "accessTab": "Access NoteGen",
+      "accessTab": "Access Sixu",
       "enableTitle": "Enable MCP",
       "enableDesc": "When enabled, AI can call tools provided by configured MCP servers.",
       "servers": "Server List",
@@ -662,7 +662,7 @@
       "runtimeManualOnly": "Automatic install is not available for this runtime on the current platform. Please install it manually and run the check again.",
       "installRuntime": "Install Runtime",
       "runtimeInstallTitle": "Install runtime",
-      "runtimeInstallDesc": "NoteGen will run the following install command after confirmation.",
+      "runtimeInstallDesc": "Sixu will run the following install command after confirmation.",
       "runtimeInstallPreparing": "Preparing install",
       "runtimeInstallRunning": "Installing",
       "runtimeInstallCompleted": "Install completed",
@@ -686,7 +686,7 @@
         "discover": "Discover"
       },
       "recommended": {
-        "title": "NoteGen picks",
+        "title": "Sixu picks",
         "description": "Discover skills for notes and writing, then choose one to install.",
         "empty": "No recommended skills yet",
         "loadError": "Failed to load recommended skills",
@@ -742,7 +742,7 @@
       "userInvocable": "Show in Slash Menu",
       "importHelp": "Support importing Skills in zip format. The zip file must contain a SKILL.md file.",
       "workspaceInstallHelp": "Installed in the current workspace's skills folder and available only in this workspace.",
-      "globalInstallHelp": "Installed in NoteGen's global Skills folder and available in every workspace.",
+      "globalInstallHelp": "Installed in Sixu's global Skills folder and available in every workspace.",
       "metadata": "Metadata",
       "content": "Instructions",
       "noSkills": "No Skills yet",
@@ -801,7 +801,7 @@
         "documentExpired": "Preview expired. Generate it again."
       },
       "title": "Plugin Management",
-      "desc": "Discover, install, authorize, and configure extensions for NoteGen. Plugin code currently runs only on desktop.",
+      "desc": "Discover, install, authorize, and configure extensions for Sixu. Plugin code currently runs only on desktop.",
       "loading": "Loading plugins...",
       "initializationFailed": "Plugins could not be initialized",
       "required": "Required",
@@ -949,7 +949,7 @@
         "author": "Author",
         "unknown": "Unknown",
         "apiVersion": "Plugin API",
-        "minAppVersion": "Minimum NoteGen version",
+        "minAppVersion": "Minimum Sixu version",
         "platforms": "Platforms",
         "contentHash": "Content hash",
         "commands": "Commands",
@@ -959,7 +959,7 @@
       "settings": {
         "title": "Plugin settings",
         "contextChanged": "The plugin or workspace changed. Reopen its settings before saving.",
-        "desc": "These values are validated and stored by NoteGen.",
+        "desc": "These values are validated and stored by Sixu.",
         "none": "This plugin has no configurable settings.",
         "invalidNumber": "Enter a valid number.",
         "relativePathOnly": "Use a relative workspace path without .. segments.",
@@ -973,7 +973,7 @@
       },
       "updates": {
         "summaryTitle": "{count} updates available",
-        "summaryDesc": "Updates are installed atomically. NoteGen keeps the previous version when rollback is available.",
+        "summaryDesc": "Updates are installed atomically. Sixu keeps the previous version when rollback is available.",
         "operationFailed": "Plugin operation failed",
         "available": "Update available",
         "current": "Up to date",
@@ -1053,7 +1053,7 @@
       "ux": {
         "discover": "Discover",
         "technicalDetails": "Technical details",
-        "importHelp": "Run notegen-plugin dev in the plugin project, then import its source directory once. NoteGen detects .notegen/package and reloads subsequent successful builds automatically.",
+        "importHelp": "Run notegen-plugin dev in the plugin project, then import its source directory once. Sixu detects .notegen/package and reloads subsequent successful builds automatically.",
         "permissionNeeded": "Folder permission required",
         "managePlugin": "Manage plugins"
       },
@@ -1075,7 +1075,7 @@
         "dailyFolderHelp": "Allow creating and opening notes in {folder}. Date subfolders are preserved; the plugin creates the folder if needed.",
         "title": "Review permissions for {name}",
         "contextChanged": "The plugin or workspace changed. Close this dialog and review its current permissions again.",
-        "desc": "NoteGen grants permissions per workspace. Required permissions cannot be deselected; optional permissions remain your choice.",
+        "desc": "Sixu grants permissions per workspace. Required permissions cannot be deselected; optional permissions remain your choice.",
         "togglePermission": "Allow permission: {permission}",
         "pathLabel": "Allowed relative path",
         "pathPlaceholder": "Folder or file inside this workspace",
@@ -1128,7 +1128,7 @@
         "noDevelopmentPlugins": "No development plugins loaded",
         "noDevelopmentPluginsDesc": "Enter an unpacked package path above to begin local development.",
         "logsTitle": "Plugin runtime logs",
-        "logsDesc": "Messages are kept in memory and can be cleared here; restarting NoteGen also removes them.",
+        "logsDesc": "Messages are kept in memory and can be cleared here; restarting Sixu also removes them.",
         "logFilterLabel": "Filter logs by plugin",
         "allLogs": "All plugins",
         "logLevels": {
@@ -1485,7 +1485,7 @@
       "resourcesTitle": "Resources and support",
       "resourcesDesc": "Open docs, release notes, or community channels for feedback.",
       "licenseText": "Sixu modifications © 2026 WUdlgit · based on NoteGen © 2025 codexu · GPL-3.0 · no warranty (§15–16) · source github.com/WUdlgit/sixu",
-      "version": "NoteGen v{version}",
+      "version": "Sixu v{version}",
       "checkReleases": "Check Release History",
       "language": "Language",
       "checkUpdate": "Check for Updates",
@@ -1533,7 +1533,7 @@
         },
         "donation": {
           "title": "Donate",
-          "desc": "If NoteGen helps you, you can support ongoing maintenance with a donation."
+          "desc": "Donations on this page support maintenance of the upstream project."
         },
         "docs": {
           "title": "Docs and configuration",
@@ -1556,7 +1556,7 @@
           "desc": "Set up Git, S3, and WebDAV sync."
         },
         "donate": {
-          "title": "Support NoteGen",
+          "title": "Support the upstream project",
           "buttonName": "Donate",
           "desc": "Open the donation page to support the project."
         },
@@ -2021,7 +2021,7 @@
           "protocol-conflict": "Server version conflict",
           "symlink-ignored": "Symbolic link ignored and excluded from sync"
         },
-        "personalDomainDependencyHint": "Disabling tags pauses dependent records, linked notes, canvases, and messages. Disabling conversations pauses messages. Re-enabling retrieves remote data. Attachment transfer covers NoteGen-managed resources; back up external files separately.",
+        "personalDomainDependencyHint": "Disabling tags pauses dependent records, linked notes, canvases, and messages. Disabling conversations pauses messages. Re-enabling retrieves remote data. Attachment transfer covers Sixu-managed resources; back up external files separately.",
         "setupReview": "Review your data",
         "serverUrlHint": "Enter the server origin, for example https://sync.example.com or http://192.168.1.10:3789.",
         "syncNeedsAttention": "Some changes could not be synced. Open sync status to retry or handle conflicts.",
@@ -2029,7 +2029,7 @@
         "continueSetup": "Continue setup",
         "authorized": "Authorized",
         "automaticSyncTitle": "Automatic sync",
-        "automaticSyncDescription": "Once setup is confirmed, NoteGen syncs changes automatically while connected and catches up after reconnecting. Changes made offline stay on this device until uploaded.",
+        "automaticSyncDescription": "Once setup is confirmed, Sixu syncs changes automatically while connected and catches up after reconnecting. Changes made offline stay on this device until uploaded.",
         "domainPaused": "Paused because {dependency} sync is off",
         "switchWorkspace": "Switch workspace",
         "createWorkspaceSection": "Create a workspace",
@@ -2079,7 +2079,7 @@
       "newToken": "Create Access Token",
       "tokenPermissionGuide": "View Permission Guide",
       "toggleTokenVisibility": "Show or hide Access Token",
-      "newTokenDesc": "Use a fine-grained token. Existing repositories need Contents read/write; repositories created by NoteGen also need Administration read/write.",
+      "newTokenDesc": "Use a fine-grained token. Existing repositories need Contents read/write; repositories created by Sixu also need Administration read/write.",
       "giteeTokenDesc": "Gitee personal access token is used for data synchronization. It needs repository read and write permissions. After configuration, it will automatically create a file repository (private) and an image repository.",
       "imageRepoSetting": "Enable Image Hosting",
       "imageRepoSettingDesc": "You have already configured an image repository, you can choose to use the image repository or use local storage.",
@@ -2155,7 +2155,7 @@
       "customImageRepo": "Custom Image Repository Name",
       "customImageRepoDesc": "Leave empty to use default repository name",
       "backupMethod": "Sync Provider",
-      "backupMethodDesc": "After selecting it as the current provider, NoteGen data sync uses this platform. Backup & Restore remains independent.",
+      "backupMethodDesc": "After selecting it as the current provider, Sixu data sync uses this platform. Backup & Restore remains independent.",
       "createRepo": "Create",
       "creating": "Creating",
       "checkRepo": "Check Repository",
@@ -2225,7 +2225,7 @@
         "title": "Cloud Drive",
         "description": "Sync data through a OneDrive, iCloud Drive, or similar cloud folder.",
         "androidDescription": "Choose a cloud-drive folder from the system file picker.",
-        "dialogTitle": "Choose a NoteGen folder in your cloud drive",
+        "dialogTitle": "Choose a Sixu folder in your cloud drive",
         "workspaceWarningTitle": "Workspace not migrated",
         "workspaceWarningDescription": "The current workspace is outside the selected cloud folder. Switch directly or copy your existing notes before switching.",
         "switchWorkspace": "Switch workspace directly",
@@ -2234,7 +2234,7 @@
         "migrateWorkspace": "Copy notes and switch workspace",
         "migrating": "Migrating",
         "migrationConfirmTitle": "Move the workspace to the cloud drive",
-        "migrationConfirm": "NoteGen will copy the entire current workspace into the selected cloud folder and then switch to it. The original workspace remains as a safety copy; your cloud provider may read the copied note content. Continue?",
+        "migrationConfirm": "Sixu will copy the entire current workspace into the selected cloud folder and then switch to it. The original workspace remains as a safety copy; your cloud provider may read the copied note content. Continue?",
         "migrationSuccess": "Workspace migration completed",
         "migrationSuccessDescription": "Copied {count} files. Future Markdown changes will sync directly through the cloud drive.",
         "migrationFailed": "Workspace migration failed",
@@ -2253,13 +2253,13 @@
       },
       "oneDrive": {
         "title": "OneDrive",
-        "description": "Sign in with Microsoft to sync NoteGen data through OneDrive.",
+        "description": "Sign in with Microsoft to sync Sixu data through OneDrive.",
         "clientId": "Microsoft app Client ID",
         "clientIdPlaceholder": "Enter the Client ID",
-        "clientIdDescription": "Test builds require the Client ID of an app registered in Microsoft Entra. Release builds will include the NoteGen app ID.",
+        "clientIdDescription": "Test builds require the Client ID of an app registered in Microsoft Entra. Release builds will include the Sixu app ID.",
         "folder": "Sync location",
         "folderValue": "OneDrive / Apps / NoteGen",
-        "folderDescription": "NoteGen stores and syncs data only in its own app folder.",
+        "folderDescription": "Sixu stores and syncs data only in its own app folder.",
         "notConnected": "OneDrive is not connected",
         "connected": "Connected",
         "disconnected": "Not connected",
@@ -2271,8 +2271,8 @@
         "connectFailed": "Could not connect OneDrive",
         "disconnectFailed": "Could not disconnect OneDrive",
         "signInTitle": "Complete Microsoft sign-in",
-        "signInDescription": "Enter code {code} on the page that opened, then return to NoteGen.",
-        "signInDescriptionCopied": "Code {code} was copied. Paste it on the page that opened, then return to NoteGen.",
+        "signInDescription": "Enter code {code} on the page that opened, then return to Sixu.",
+        "signInDescriptionCopied": "Code {code} was copied. Paste it on the page that opened, then return to Sixu.",
         "openSignIn": "Open sign-in page",
         "workspace": "Local mirror workspace",
         "workspaceDescription": "OneDrive keeps an offline copy in a dedicated local workspace and syncs it with the cloud.",
@@ -2290,7 +2290,7 @@
         "workspaceTransferFailed": "{count} files failed to sync. Please try again.",
         "workspaceSetupFailed": "Could not create or switch to the OneDrive workspace",
         "statusDisconnectedTitle": "OneDrive is not connected",
-        "statusDisconnectedDescription": "Select Connect and NoteGen will guide you through Microsoft sign-in.",
+        "statusDisconnectedDescription": "Select Connect and Sixu will guide you through Microsoft sign-in.",
         "statusRequestingCodeTitle": "Getting a sign-in code",
         "statusRequestingCodeDescription": "Requesting a one-time sign-in code from Microsoft.",
         "statusCodeCopiedTitle": "Sign-in code copied",
@@ -2300,9 +2300,9 @@
         "statusOpeningBrowserTitle": "Opening the browser",
         "statusOpeningBrowserDescription": "Taking you to the Microsoft sign-in page.",
         "statusWaitingAuthorizationTitle": "Waiting for Microsoft authorization",
-        "statusWaitingAuthorizationDescription": "Complete sign-in in the browser, then return to NoteGen.",
+        "statusWaitingAuthorizationDescription": "Complete sign-in in the browser, then return to Sixu.",
         "statusConnectingTitle": "Connecting to OneDrive",
-        "statusConnectingDescription": "You are back in NoteGen. Waiting for Microsoft to confirm the connection.",
+        "statusConnectingDescription": "You are back in Sixu. Waiting for Microsoft to confirm the connection.",
         "statusPreparingWorkspaceTitle": "Preparing the OneDrive workspace",
         "statusPreparingWorkspaceDescription": "The account is connected. Creating, switching, and syncing the local mirror workspace.",
         "statusPreparingRemoteWorkspaceDescription": "Creating a new local mirror workspace and downloading existing content from OneDrive.",
@@ -2321,7 +2321,7 @@
         "migrateWorkspace": "Copy notes and switch workspace",
         "migrating": "Migrating",
         "migrationConfirmTitle": "Move the workspace to iCloud",
-        "migrationConfirm": "NoteGen will copy the entire current workspace into the selected iCloud folder and then switch to it. The original workspace remains as a safety copy; iCloud may read the copied note content. Continue?",
+        "migrationConfirm": "Sixu will copy the entire current workspace into the selected iCloud folder and then switch to it. The original workspace remains as a safety copy; iCloud may read the copied note content. Continue?",
         "migrationSuccess": "Workspace migration completed",
         "migrationSuccessDescription": "Copied {count} files. Future Markdown changes will sync through iCloud.",
         "migrationFailed": "Workspace migration failed",
@@ -2725,7 +2725,7 @@
         "nativeBackupFileJournalPending": "Some native file writes are still pending. Recovery paused; close active editors and continue recovery.",
         "nativeBootstrapIncomplete": "{path} snapshot objects could not be applied locally. Initialization remains incomplete and failed items will be retried.",
         "nativeLocalSnapshotPending": "The server accepted local changes, but the local copy still needs restoration. It will be retried; retain existing backups.",
-        "nativeTagIdentityMissing": "This tag has no local sync identity. Restart NoteGen to finish local data initialization, then retry.",
+        "nativeTagIdentityMissing": "This tag has no local sync identity. Restart Sixu to finish local data initialization, then retry.",
         "nativeStorageBudgetExceeded": "The account or instance storage budget is exhausted. Ask the administrator to adjust it or clear retained data before retrying."
       }
     },
@@ -2978,15 +2978,15 @@
     },
     "backup": {
       "title": "Backup & Restore",
-      "desc": "Create and restore NoteGen data snapshots.",
+      "desc": "Create and restore Sixu data snapshots.",
       "howItWorks": {
         "title": "This is backup, not multi-device sync",
-        "description": "NoteGen creates standalone .ngbackup snapshots in the folder you choose without changing your existing sync setup."
+        "description": "Sixu creates standalone .ngbackup snapshots in the folder you choose without changing your existing sync setup."
       },
       "directory": {
         "title": "Backup folder",
-        "description": "Choose a dedicated folder for NoteGen backups. Do not select the current notes workspace.",
-        "dialogTitle": "Choose NoteGen backup folder",
+        "description": "Choose a dedicated folder for Sixu backups. Do not select the current notes workspace.",
+        "dialogTitle": "Choose Sixu backup folder",
         "empty": "No backup folder selected",
         "choose": "Choose folder",
         "open": "Open",
@@ -2995,9 +2995,9 @@
       },
       "automation": {
         "title": "Automatic backup",
-        "description": "NoteGen checks when it starts and keeps the latest snapshots automatically.",
+        "description": "Sixu checks when it starts and keeps the latest snapshots automatically.",
         "schedule": "Frequency",
-        "scheduleDescription": "Automatic backups run only while NoteGen is open.",
+        "scheduleDescription": "Automatic backups run only while Sixu is open.",
         "disabled": "Off",
         "daily": "Daily",
         "weekly": "Weekly",
@@ -3014,22 +3014,22 @@
       },
       "history": {
         "title": "Backup history",
-        "description": "Only NoteGen backups in the selected folder are shown and their format is validated when read.",
+        "description": "Only Sixu backups in the selected folder are shown and their format is validated when read.",
         "empty": "No backups in this folder yet",
         "invalid": "Invalid backup file",
         "workspace": "Workspace included"
       },
       "restore": {
         "import": "Choose another backup",
-        "chooseTitle": "Choose a NoteGen backup",
+        "chooseTitle": "Choose a Sixu backup",
         "action": "Restore",
         "confirmTitle": "Restore this backup?",
-        "confirmDescription": "NoteGen first backs up your current data to the selected folder, then restores app data and restarts. The archived workspace is restored to a separate recovery folder and never overwrites your current workspace files.",
+        "confirmDescription": "Sixu first backs up your current data to the selected folder, then restores app data and restarts. The archived workspace is restored to a separate recovery folder and never overwrites your current workspace files.",
         "cancel": "Cancel",
         "confirm": "Back up current data and restore",
         "restoring": "Restoring",
         "failedTitle": "Restore failed",
-        "failedDescription": "Could not restore the backup: {error}. NoteGen will restart and reopen the database.",
+        "failedDescription": "Could not restore the backup: {error}. Sixu will restart and reopen the database.",
         "safetyBackupError": "The pre-restore safety backup failed, so restore was cancelled"
       },
       "createSuccess": "Backup created",
@@ -3169,16 +3169,16 @@
       "exportButton": "Export"
     },
     "localMcp": {
-      "title": "Let AI access NoteGen",
+      "title": "Let AI access Sixu",
       "desc": "Allow other local AI tools to access the current workspace through MCP.",
-      "serviceTitle": "NoteGen MCP Server",
+      "serviceTitle": "Sixu MCP Server",
       "running": "Running",
       "stopped": "Stopped",
       "error": "Port error",
       "portErrorTitle": "Could not start the Local MCP Server",
       "permissionDesc": "External AI can manage every Markdown file in the current workspace ({workspace}) and automatically follows workspace changes.",
       "defaultWorkspace": "Default workspace",
-      "defaultConnectionName": "NoteGen",
+      "defaultConnectionName": "Sixu",
       "portTitle": "Service port",
       "portDesc": "Listens only on this device and takes effect immediately. Existing agents must update their connection address.",
       "save": "Save",
@@ -3379,31 +3379,6 @@
       "voice": "Voice Type",
       "voiceDesc": "Specify the voice type for audio models, such as 'alloy', 'echo', 'fable', etc.",
       "voicePlaceholder": "Enter voice type, e.g.: alloy",
-      "defaultModels": {
-        "title": "NoteGen",
-        "desc": "NoteGen provides free AI model services supported by SiliconFlow and AIHubMix, enabling basic functionality without configuration.",
-        "chatModel": {
-          "name": "NoteGen AI",
-          "type": "Chat Model",
-          "desc": "Ready to use, no setup required"
-        },
-        "embeddingModel": {
-          "name": "BAAI/bge-m3",
-          "type": "Embedding Model",
-          "desc": "Used for text vectorization and semantic search"
-        },
-        "visionModel": {
-          "name": "OpenGVLab/InternVL2-8B",
-          "type": "Vision Model",
-          "desc": "Supports image understanding and visual Q&A"
-        },
-        "completionModel": {
-          "name": "Fast Completion",
-          "type": "Completion Model",
-          "desc": "AI inline completion for Markdown editor, similar to GitHub Copilot, quickly generates continuation content"
-        },
-        "poweredBy": "Powered by SiliconFlow"
-      },
       "connectionFailed": "Connection Failed",
       "enableStream": "Stream Response",
       "enableStreamDesc": "Enable streaming response to display generated content in real-time, but some models may not support this feature.",
@@ -3481,7 +3456,7 @@
     },
     "shortcuts": {
       "title": "Shortcuts",
-      "desc": "Here, you can configure shortcuts to help you use NoteGen more efficiently.",
+      "desc": "Here, you can configure shortcuts to help you use Sixu more efficiently.",
       "resetDefaults": "Reset",
       "clear": "Clear",
       "noShortcut": "No Shortcut",
@@ -3493,7 +3468,7 @@
       "conflictGlobal": "Conflicts with global shortcut \"{name}\"",
       "globalShortcuts": {
         "title": "Global shortcuts",
-        "desc": "These shortcuts are registered by the system and can work when NoteGen is not focused."
+        "desc": "These shortcuts are registered by the system and can work when Sixu is not focused."
       },
       "editorShortcuts": {
         "title": "Editor shortcuts",
@@ -3799,12 +3774,12 @@
       "detected": "Detected"
     },
     "capture": {
-      "desktopScreenshotPermissionDenied": "Allow NoteGen in macOS System Settings → Privacy & Security → Screen & System Audio Recording (Screen Recording on some versions), then reopen the app.",
+      "desktopScreenshotPermissionDenied": "Allow Sixu in macOS System Settings → Privacy & Security → Screen & System Audio Recording (Screen Recording on some versions), then reopen the app.",
       "desktopScreenshotUnsupportedSession": "Direct area capture is unavailable in this desktop session. On Wayland, use the system screenshot tool and import the image. Desktop capture is available on X11.",
       "desktopScreenshotCaptureFailed": "Desktop capture failed. Check screen permissions and connected displays, then try again.",
       "desktopScreenshotSaveRetry": "The screenshot is still stored locally. Click Retry to save it.",
       "desktopScreenshotSavedTitle": "Screenshot saved",
-      "desktopScreenshotSavedBody": "Saved to NoteGen. You can view it later in your records.",
+      "desktopScreenshotSavedBody": "Saved to Sixu. You can view it later in your records.",
       "saveTarget": "Save to",
       "saveTargetPlaceholder": "Select tag",
       "saved": "Record saved",
@@ -4597,7 +4572,7 @@
             "single": "Single choice",
             "multiple": "Multiple choice",
             "done": "Done selecting",
-            "notificationTitle": "NoteGen is waiting for your answer",
+            "notificationTitle": "Sixu is waiting for your answer",
             "notificationBody": "The Agent needs more information from you."
           },
           "confirmation": {
@@ -4611,7 +4586,7 @@
             "cancelled": "Cancelled",
             "session": "Allow for this session",
             "notification": {
-              "title": "NoteGen needs your approval",
+              "title": "Sixu needs your approval",
               "description": "The Agent is waiting for you to approve an action."
             },
             "fallback": {
@@ -4830,6 +4805,8 @@
             "folders": "Folders",
             "records": "Records",
             "canvases": "Canvases",
+            "chapters": "Article chapters",
+            "articleSources": "Article sources",
             "untitledRecord": "Untitled record",
             "recordFallback": "Record content",
             "canvasSummary": "{nodes} nodes, {edges} edges"
@@ -5324,7 +5301,7 @@
         "file": "Choose file",
         "content": "Enter content",
         "contentTitle": "Import canvas content",
-        "contentDescription": "Supports NoteGen Canvas JSON or Mermaid flowchart content. Importing replaces the current canvas.",
+        "contentDescription": "Supports Sixu Canvas JSON or Mermaid flowchart content. Importing replaces the current canvas.",
         "contentPlaceholder": "Paste Canvas JSON or Mermaid content…",
         "confirm": "Import into current canvas"
       },
@@ -5336,7 +5313,7 @@
         "png2x": "PNG · 2× high resolution",
         "png4x": "PNG · 4× ultra resolution",
         "svg": "SVG · vector",
-        "canvasFile": "NoteGen Canvas JSON",
+        "canvasFile": "Sixu Canvas JSON",
         "mermaid": "Mermaid flowchart"
       }
     },
@@ -5497,12 +5474,12 @@
       },
       "onboarding": {
         "title": "Onboarding",
-        "subtitle": "Walk through these three tasks to learn the core NoteGen flow.",
+        "subtitle": "Walk through these three tasks to learn the core Sixu flow.",
         "start": "Start",
         "viewHint": "Show hint",
         "continue": "Continue",
         "completed": "Done",
-        "allDone": "All getting-started tasks are complete. You've already tried the core NoteGen workflow.",
+        "allDone": "All getting-started tasks are complete. You've already tried the core Sixu workflow.",
         "stepLabel": "Task ({current}/{total})",
         "stepCompletedLabel": "Completed Task ({current}/{total})",
         "afterOrganizeDialog": {

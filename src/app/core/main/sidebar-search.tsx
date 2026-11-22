@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Command as CommandPrimitive } from 'cmdk'
 import { debounce } from 'lodash-es'
 import { FileText, Search, SearchX, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -217,7 +218,7 @@ function mapKnowledgeCandidate(candidate: KnowledgeSearchCandidate): SidebarSear
   }
 }
 
-export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; children: React.ReactNode }) {
+export function SidebarSearch({ activeTab, children, onQueryChange, onNavigate, onReferenceSelect }: { activeTab: SidebarTab; children: React.ReactNode; onQueryChange?: (query: string) => void; onNavigate?: () => void; onReferenceSelect?: (id: number, isCurrent: () => boolean, keyword: string) => Promise<void> }) {
   const t = useTranslations()
   const router = useRouter()
   const { toast } = useToast()
@@ -228,6 +229,11 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
   const remoteRootLoadedRef = useRef(false)
   const remoteLoadedPathsRef = useRef(new Set<string>())
   const [query, setQuery] = useState('')
+  useEffect(() => { onQueryChange?.(query) }, [query, onQueryChange])
+  const articleCreationRequest = useSidebarStore(state => state.articleCreationRequest)
+  useEffect(() => {
+    if (articleCreationRequest) setQuery('')
+  }, [articleCreationRequest])
   const pendingFileRevealPath = useArticleStore(state => state.pendingFileRevealPath)
 
   useEffect(() => {
@@ -537,6 +543,10 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
 
   const handleSelect = useCallback(async (result: SidebarSearchResult) => {
     const activationIntent = beginDeferredFileActivation()
+    if (result.searchType === 'record' && result.markId && onReferenceSelect) {
+      await onReferenceSelect(result.markId, () => isDeferredFileActivationCurrent(activationIntent), normalizedQuery)
+      return
+    }
     await setLeftSidebarTab(TAB_BY_TYPE[result.searchType])
     if (!isDeferredFileActivationCurrent(activationIntent)) return
     await showCenterPanel()
@@ -555,6 +565,7 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
       await addTab(createRecordTab(mark, t(`record.mark.type.${mark.type}`)))
       if (!isDeferredFileActivationCurrent(activationIntent)) return
       await setActiveFilePath('')
+      onNavigate?.()
       return
     }
 
@@ -566,6 +577,7 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
       const project = await openCanvasProject(result.canvasId)
       if (!isDeferredFileActivationCurrent(activationIntent)) return
       if (project) await addTab(createCanvasTab(project))
+      if (project) onNavigate?.()
       return
     }
 
@@ -597,25 +609,27 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
       if (useArticleStore.getState().activeFilePath !== result.path) return
       useArticleStore.getState().setPendingFileRevealPath(result.path)
       setQuery('')
+      onNavigate?.()
     } catch (error) {
       console.error('Failed to open sidebar search result:', error)
       toast({ title: t('search.openFailed'), variant: 'destructive' })
     }
-  }, [addTab, allMarks, fetchAllMarks, markFileLocal, normalizedQuery, openCanvasProject, router, setActiveFilePath, setActiveMarkId, setCollapsibleList, setLeftSidebarTab, setMatchPosition, setPendingCanvasFocus, setPendingSearchKeyword, showCenterPanel, t, toast])
+  }, [addTab, allMarks, fetchAllMarks, markFileLocal, normalizedQuery, onNavigate, onReferenceSelect, openCanvasProject, router, setActiveFilePath, setActiveMarkId, setCollapsibleList, setLeftSidebarTab, setMatchPosition, setPendingCanvasFocus, setPendingSearchKeyword, showCenterPanel, t, toast])
 
   const getTypeLabel = (type: SearchType) => t(`search.item.${type}`)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <Command shouldFilter={false} label={t('search.placeholder')}
+        className={cn('min-h-0 rounded-none bg-transparent p-0!', searching ? 'flex-1' : 'h-auto shrink-0')}>
       <div className="shrink-0 px-2 py-2">
         <InputGroup focusRing="subtle" className="h-8 bg-background shadow-none">
           <InputGroupAddon className="text-muted-foreground">
             {fileLoading || relatedLoading ? <Spinner /> : <Search />}
           </InputGroupAddon>
-          <InputGroupInput
+          <CommandPrimitive.Input asChild value={query} onValueChange={setQuery}><InputGroupInput
+            autoFocus={Boolean(onNavigate)}
             ref={inputRef}
-            value={query}
-            onChange={event => setQuery(event.target.value)}
             onKeyDown={event => {
               if (event.key === 'Escape' && query) {
                 event.preventDefault()
@@ -625,7 +639,7 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
             placeholder={t('search.placeholder')}
             aria-label={t('search.placeholder')}
             className="text-xs"
-          />
+          /></CommandPrimitive.Input>
           {query ? (
             <InputGroupAddon align="inline-end">
               <InputGroupButton
@@ -641,8 +655,7 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
         </InputGroup>
       </div>
 
-      {!searching ? children : (
-        <Command shouldFilter={false} className="min-h-0 flex-1 rounded-none">
+      {searching && (
           <CommandList className="app-panel-scrollbar max-h-none flex-1 overflow-y-auto">
             {resultCount === 0 && !fileLoading && !relatedLoading ? (
               <Empty className="min-h-48 border-0">
@@ -693,8 +706,9 @@ export function SidebarSearch({ activeTab, children }: { activeTab: SidebarTab; 
               </div>
             ) : null}
           </CommandList>
-        </Command>
       )}
+      </Command>
+      {!searching && children}
     </div>
   )
 }

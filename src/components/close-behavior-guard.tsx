@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { listen } from '@tauri-apps/api/event'
+import { emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { exit } from '@tauri-apps/plugin-process'
 import { Power } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
@@ -51,7 +50,7 @@ export function CloseBehaviorGuard() {
           </AlertDialogAction>
           <AlertDialogAction
             variant="destructive"
-            onClick={() => void exit(0)}
+            onClick={() => void emitTo('main', 'sixu-quit-requested')}
           >
             {t('quit')}
           </AlertDialogAction>

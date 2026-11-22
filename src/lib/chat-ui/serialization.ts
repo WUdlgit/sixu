@@ -93,7 +93,7 @@ export function getChatUiHistoryText(
       if (block !== publishedResponse) return []
       const projected = getChatResponseText(block.spec)
       if (!projected.trim() || projected.trim() === existingContent?.trim()) return []
-      return [`[NoteGen published response]\n${excerpt(projected, 32_000)}`]
+      return [`[Sixu published response]\n${excerpt(projected, 32_000)}`]
     }
     const fields = getChatUiFields(block.spec)
     const answers = block.status === 'submitted'
@@ -105,7 +105,7 @@ export function getChatUiHistoryText(
           ...fields.map(field => `${field.name}: ${excerpt(JSON.stringify(block.state[field.name] ?? ''))}`),
         ].filter(Boolean).join('\n')
       : ''
-    return [`[NoteGen UI: ${block.title}; status=${block.status}]${answers ? `\nUser-submitted values:\n${answers}` : ''}${displayed ? `\nDisplayed information:\n${displayed}` : ''}`]
+    return [`[Sixu UI: ${block.title}; status=${block.status}]${answers ? `\nUser-submitted values:\n${answers}` : ''}${displayed ? `\nDisplayed information:\n${displayed}` : ''}`]
   })
   return summaries.join('\n\n')
 }

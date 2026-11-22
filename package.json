@@ -21,7 +21,15 @@
     "plugin-market:check-key": "bash ./scripts/check-plugin-market-public-key.sh",
     "test:sixu": "node --experimental-strip-types --test scripts/sixu-writing.test.mjs",
     "test:sixu-startup": "node --test scripts/sixu-startup.test.mjs",
-    "test:sixu-data": "node --test scripts/sixu-data-safety.test.mjs"
+    "test:sixu-data": "node --test scripts/sixu-data-safety.test.mjs",
+    "test:sixu-backup": "node --test scripts/sixu-default-backup.test.mjs",
+    "test:sixu-recovery": "node --test scripts/sixu-recovery-notice.test.mjs",
+    "test:sixu-layout": "node --test scripts/sixu-workspace-layout.test.mjs",
+    "test:sixu-conversations": "node --test scripts/sixu-conversation-controls.test.mjs",
+    "test:sixu-workbench": "node --test scripts/sixu-workbench.test.mjs scripts/sixu-chat-navigation.test.mjs scripts/sixu-workspace-layout.test.mjs scripts/sixu-conversation-controls.test.mjs scripts/sixu-resize.test.mjs",
+    "test:sixu-context": "node --test scripts/sixu-writing-projects.test.mjs scripts/sixu-writing-lifecycle.test.mjs scripts/sixu-project-guidance.test.mjs",
+    "test:sixu-library": "node --test scripts/sixu-article-library.test.mjs",
+    "test:sixu-flow": "node --test scripts/sixu-writing-flow.test.mjs"
   },
   "dependencies": {
     "@antv/infographic": "^0.2.7",

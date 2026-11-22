@@ -514,19 +514,19 @@ export function CanvasSidebar() {
           </div>
         )}
         {visibleProjects.length === 0 ? (
-          <Empty className="min-h-72 border-0">
-            <EmptyHeader>
+          <Empty className="min-h-72 border-0 px-3 py-6">
+            <EmptyHeader className="min-w-0 max-w-full">
               <EmptyMedia variant="icon">{trashMode ? <Trash2 /> : <Palette />}</EmptyMedia>
               <EmptyTitle>{trashMode ? t('manager.trashEmpty') : t('empty.title')}</EmptyTitle>
               <EmptyDescription>{trashMode ? t('manager.trashEmptyDescription') : t('empty.description')}</EmptyDescription>
             </EmptyHeader>
             {!trashMode && (
-              <EmptyContent className="flex-row justify-center">
-                <Button onClick={() => void handleCreate('blank')}>
+              <EmptyContent className="w-full max-w-64 flex-col items-stretch">
+                <Button className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2" onClick={() => void handleCreate('blank')}>
                   <Palette data-icon="inline-start" />
                   {t('new')}
                 </Button>
-                <Button variant="outline" onClick={() => void handleImport()}>
+                <Button className="h-auto min-h-9 w-full min-w-0 whitespace-normal py-2" variant="outline" onClick={() => void handleImport()}>
                   <FileInput data-icon="inline-start" />
                   {t('import.action')}
                 </Button>

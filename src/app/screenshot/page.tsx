@@ -210,7 +210,7 @@ export default function ScreenshotPage() {
         await invoke('cancel_desktop_screenshot', { sessionId: context.sessionId })
         completed = true
       } else {
-        const filename = `NoteGen-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
+        const filename = `Sixu-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
         let path: string | null
         // Native save panels must sit above the capture windows, including macOS shielding windows.
         await invoke('set_desktop_screenshot_dialog_mode', { sessionId: context.sessionId, active: true })

@@ -15,7 +15,6 @@ import useSettingStore from "@/stores/setting";
 import { noteGenModelKeys } from "@/app/model-config";
 import { BotMessageSquare, Copy, Eye, EyeOff, KeyRound, LoaderCircle, Network, Plus, Server, Settings2, Trash2, X } from "lucide-react";
 import { OpenBroswer } from "@/components/open-broswer";
-import DefaultModelsSection from "./default-models";
 import ModelCard from "./model-card";
 import CreateConfig from "./create";
 import { getCachedProviderTemplates, getProviderTemplateMatch, loadProviderTemplates } from "@/lib/ai/provider-templates-runtime";
@@ -62,14 +61,12 @@ function getProviderOptionLabel(config: AiConfig, template?: AiConfig | null) {
 }
 
 function ProviderTitle({ config, template, modelCount }: { config: AiConfig; template?: AiConfig | null; modelCount?: number }) {
-  const t = useTranslations('common.providerSponsor')
   const aiText = useTranslations('settings.ai')
   const shouldReduceMotion = useReducedMotion()
   const hasModels = modelCount !== undefined && modelCount > 0
   const transition = shouldReduceMotion
     ? { duration: 0 }
     : { type: 'spring' as const, stiffness: 240, damping: 28, mass: 0.8 }
-  const sponsored = template ? template.sponsored === true : config.sponsored === true
   const promotion = getProviderPromotion(config, template)
   return (
     <motion.span initial="rest" whileHover="hovered" whileFocus="hovered" className="flex min-w-0 w-full items-center justify-start gap-1.5 text-left">
@@ -83,11 +80,6 @@ function ProviderTitle({ config, template, modelCount }: { config: AiConfig; tem
           }}
           transition={hasModels ? transition : { duration: 0 }}
         >
-          {sponsored && (
-            <Badge variant="secondary" title={t('description')} aria-label={`${t('label')}: ${t('description')}`}>
-              {t('label')}
-            </Badge>
-          )}
           {promotion && <ProviderPromotionText promotion={promotion} />}
         </motion.span>
         {hasModels && (
@@ -139,7 +131,7 @@ export default function AiPage({ mobile = false }: { mobile?: boolean }) {
   const visibleAiModelList = hideBuiltInOpenAI !== false
     ? excludeBuiltInOpenAIProviders(aiModelList)
     : aiModelList
-  const userCustomModels = visibleAiModelList.filter(model => !noteGenModelKeys.includes(model.key) && model.title !== 'NoteGen Limited')
+  const userCustomModels = visibleAiModelList.filter(model => !noteGenModelKeys.includes(model.key))
   const [apiKeyVisible, setApiKeyVisible] = useState<boolean>(false)
   const [headerPairs, setHeaderPairs] = useState<Array<{key: string, value: string, id: string}>>([])
   const [expandedModels, setExpandedModels] = useState<string[]>([])
@@ -323,11 +315,6 @@ export default function AiPage({ mobile = false }: { mobile?: boolean }) {
   const deleteCurrentConfig = async () => {
     if (!currentConfig) return
     
-    // 检查是否是NoteGen默认模型
-    if (noteGenModelKeys.includes(currentConfig.key)) {
-      return // 不能删除默认模型
-    }
-
     const confirmed = await confirm(t('deleteCustomModelConfirm'))
     if (!confirmed) return
 
@@ -429,7 +416,7 @@ export default function AiPage({ mobile = false }: { mobile?: boolean }) {
       const storedAiModelList = await store.get<AiConfig[]>('aiModelList') || []
       const migratedList = storedAiModelList.map(migrateOldConfig)
       const existingPlatforms = migratedList.filter(model => (
-        !noteGenModelKeys.includes(model.key) && model.title !== 'NoteGen Limited'
+        !noteGenModelKeys.includes(model.key)
       ))
       const missingTemplates = templates.filter(template => {
         const templateKey = template.templateKey || template.key
@@ -459,7 +446,7 @@ export default function AiPage({ mobile = false }: { mobile?: boolean }) {
       setAiModelList(nextAiModelList)
 
       const userModels = nextAiModelList.filter(model => (
-        !noteGenModelKeys.includes(model.key) && model.title !== 'NoteGen Limited'
+        !noteGenModelKeys.includes(model.key)
       ))
       
       // 如果已经有保存的选择，且该配置仍然存在，则使用它
@@ -480,7 +467,6 @@ export default function AiPage({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <SettingType id="ai" icon={<BotMessageSquare />} title={t('title')} desc={t('desc')}>
-      {userCustomModels.length === 0 && <DefaultModelsSection />}
       <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
             <Card size="sm" className="lg:sticky lg:top-2">
               <CardHeader>

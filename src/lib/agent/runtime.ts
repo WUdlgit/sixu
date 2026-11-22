@@ -14,7 +14,6 @@ import { agentToolRegistry, buildEditorApprovalPreview, LOADED_SKILL_TOOL_NAMES 
 import { skillManager } from '@/lib/skills'
 import { getSkillWorkspaceIdentity } from '@/lib/skills/runtime'
 import { getWorkspacePath } from '@/lib/workspace'
-import { buildMcpAgentToolCatalog } from '@/lib/mcp/agent-tools'
 import { agentDebugLog, previewText } from './debug-log'
 import { getRagAgentPolicy } from '@/lib/rag-agent-policy'
 import { WebSearchBudget } from './web-search-budget'
@@ -801,8 +800,6 @@ export class AgentRuntime {
       }
     }
 
-    const mcpToolCatalog = buildMcpAgentToolCatalog(input.selectedMcpServerIds)
-
     agentDebugLog('run_start', {
       runId,
       activeChatId: input.activeChatId,
@@ -814,15 +811,14 @@ export class AgentRuntime {
       hasEditorState: Boolean(input.currentEditorState),
       availableSkillCount: input.availableSkills?.length || 0,
       selectedSkills: input.selectedSkills || [],
-      directMcpToolCount: mcpToolCatalog.directTools.length,
-      deferredMcpToolCount: mcpToolCatalog.deferredEntries.length,
-      mcpSchemaTokens: mcpToolCatalog.schemaTokens,
     })
 
     const ragAgentPolicy = await getRagAgentPolicy()
-    const allTools = [...agentToolRegistry.listTools(), ...mcpToolCatalog.directTools]
+    const allTools = agentToolRegistry.listTools()
       .filter(tool =>
-        (ragAgentPolicy.automaticSearchEnabled || tool.name !== 'knowledge_search')
+        tool.category !== 'skill' && tool.category !== 'mcp' && tool.category !== 'folder'
+        && (tool.category !== 'note' || tool.risk === 'read' || tool.name === 'note_create_file')
+        && (ragAgentPolicy.automaticSearchEnabled || tool.name !== 'knowledge_search')
         && (aiConfig.enableWebSearch === true || tool.category !== 'web')
       )
     const toolMap = new Map(allTools.map((tool) => [tool.name, tool]))
@@ -1187,30 +1183,6 @@ export class AgentRuntime {
       context.userInput = latest.text
       context.currentQuote = latest.currentQuote
       context.attachments = latest.attachments ?? context.attachments
-      const steeredSkillIds = payloads.flatMap(payload => payload.selectedSkills || [])
-      if (steeredSkillIds.length > 0) {
-        context.selectedSkills = [
-          ...new Set([...(context.selectedSkills || []), ...steeredSkillIds]),
-        ]
-        const availableSkillIds = new Set(
-          (context.availableSkills || []).map(skill => skill.id)
-        )
-        for (const skillId of steeredSkillIds) {
-          if (availableSkillIds.has(skillId)) continue
-          const skill = skillManager.getSkill(skillId)
-          if (!skill || skill.metadata.enabled === false) continue
-          context.availableSkills = [
-            ...(context.availableSkills || []),
-            {
-              id: skill.metadata.id,
-              name: skill.metadata.name,
-              description: skill.metadata.description,
-              scope: skill.metadata.scope,
-            },
-          ]
-          availableSkillIds.add(skillId)
-        }
-      }
       if (latest.imageAttachments?.length) {
         context.imageAttachments = [
           ...(context.imageAttachments ?? []),

@@ -29,7 +29,7 @@ export async function generatePluginAi(pluginId: string, input: PluginAiRequest,
     await guard()
     if (controller.signal.aborted) throw new PluginError('Cancelled', 'AI request cancelled')
     const config = await getAISettings('primaryModel')
-    if (!config?.model || !config.baseURL) throw new PluginError('NotFound', 'Configure a primary AI model in NoteGen first')
+    if (!config?.model || !config.baseURL) throw new PluginError('NotFound', 'Configure a primary AI model in Sixu first')
     const client = await createOpenAIClient(config)
     await guard()
     const stream = await client.chat.completions.create({
@@ -58,7 +58,7 @@ export async function generatePluginAi(pluginId: string, input: PluginAiRequest,
   } catch (error) {
     if (controller.signal.aborted) throw new PluginError('Cancelled', 'AI request cancelled or timed out')
     if (error instanceof PluginError) throw error
-    throw new PluginError('RuntimeFailure', 'AI generation failed; check the configured model in NoteGen')
+    throw new PluginError('RuntimeFailure', 'AI generation failed; check the configured model in Sixu')
   } finally {
     controller.abort()
     clearTimeout(timeout)

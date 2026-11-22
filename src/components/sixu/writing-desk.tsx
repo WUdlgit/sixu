@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { BookOpenText, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,6 +20,7 @@ const fields: { key: keyof WritingProfile; label: string; hint: string }[] = [
 ]
 
 export function WritingDesk({ compact = false }: { compact?: boolean }) {
+  const contentId = useId()
   const primaryModel = useSettingStore(state => state.primaryModel)
   const openSettings = useSettingsDialogStore(state => state.openSettings)
   const [draft, setDraft] = useState<WritingProfile>(DEFAULT_WRITING_PROFILE)
@@ -57,7 +58,7 @@ export function WritingDesk({ compact = false }: { compact?: boolean }) {
   }
 
   async function openPreferences() {
-    if (editing) { setEditing(false); return }
+    if (editing) { setExpanded(true); return }
     try {
       const latest = await loadWritingProfile()
       setDraft(latest); setEditing(true); setExpanded(true)
@@ -65,17 +66,17 @@ export function WritingDesk({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section aria-label="思序创作台" className={compact ? 'w-full shrink-0 border-b px-3 py-2' : 'w-full space-y-4 rounded-xl border bg-background p-5 text-left'}>
+    <section aria-label="思序创作台" className={compact ? 'flex min-h-0 w-full shrink-0 flex-col border-b px-3 py-2' : 'w-full space-y-4 rounded-xl border bg-background p-5 text-left'}>
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="h-auto gap-2 px-0 text-left" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        <Button variant="ghost" size="sm" className="h-auto gap-2 px-0 text-left" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} aria-controls={contentId}>
           <BookOpenText className="size-4" />
           <span>{compact ? '创作流程' : '从一个想法，写出自己的理解'}</span>
         </Button>
-        <Button variant="ghost" size="sm" disabled={!ready} onClick={() => void openPreferences()}>
+        <Button variant="ghost" size="sm" disabled={!ready} onClick={() => void openPreferences()} aria-expanded={editing && expanded} aria-controls={contentId}>
           <SlidersHorizontal className="size-4" /><span>写作偏好</span>
         </Button>
       </div>
-      {expanded && <div className="mt-3 space-y-3">
+      {expanded && <div id={contentId} className={compact ? 'mt-3 max-h-[min(45dvh,24rem)] space-y-3 overflow-y-auto overscroll-contain pr-1' : 'mt-3 space-y-3'}>
         {!primaryModel && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3 text-xs">
           <span>先配置你自己的模型服务，再开始 AI 创作。</span>
           <Button size="sm" variant="outline" onClick={() => openSettings('ai')}>配置模型</Button>
@@ -90,7 +91,7 @@ export function WritingDesk({ compact = false }: { compact?: boolean }) {
             <span>{field.label}</span>
             <Textarea value={draft[field.key]} onChange={e => setDraft({ ...draft, [field.key]: e.target.value })} placeholder={field.hint} rows={field.key === 'sample' ? 4 : 2} />
           </label>)}
-          <div className="flex gap-2"><Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? '保存中…' : '确认保存'}</Button><Button variant="outline" size="sm" disabled={saving} onClick={() => setEditing(false)}>取消</Button></div>
+          <div className={compact ? 'sticky bottom-0 flex gap-2 border-t bg-background py-2' : 'flex gap-2'}><Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? '保存中…' : '确认保存'}</Button><Button variant="outline" size="sm" disabled={saving} onClick={() => setEditing(false)}>取消</Button></div>
         </div> : <>
           <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2 sm:grid-cols-2">
             {WRITING_ACTIONS.map(action => <Button key={action.id} variant="outline" disabled={!ready} onClick={() => void prepare(action.id)} className="h-auto min-h-12 items-start whitespace-normal py-2 text-left">

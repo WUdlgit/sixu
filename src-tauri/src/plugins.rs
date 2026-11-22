@@ -1476,7 +1476,7 @@ fn validate_manifest(
     if is_reserved_host_plugin_id(&manifest.id) {
         return Err(plugin_error(
             "InvalidManifest",
-            "The app.notegen.* namespace is reserved for NoteGen host internals",
+            "The app.notegen.* namespace is reserved for Sixu host internals",
         ));
     }
     validate_text(&manifest.name, "name", 100)?;
@@ -1525,11 +1525,11 @@ fn validate_manifest(
         ));
     }
     let current_app = Version::parse(&app.package_info().version.to_string())
-        .map_err(|_| plugin_error("Internal", "NoteGen application version is invalid"))?;
+        .map_err(|_| plugin_error("Internal", "Sixu application version is invalid"))?;
     if minimum_app.cmp_precedence(&current_app).is_gt() {
         return Err(plugin_error(
             "Incompatible",
-            format!("Plugin requires NoteGen {} or newer", manifest.min_app_version),
+            format!("Plugin requires Sixu {} or newer", manifest.min_app_version),
         ));
     }
 
@@ -3877,7 +3877,7 @@ fn release_compatible(app: &AppHandle, release: &PluginMarketRelease) -> PluginR
     let minimum_app = Version::parse(&release.min_app_version)
         .map_err(|_| plugin_error("InvalidMarket", "Marketplace minimum app version is invalid"))?;
     let current_app = Version::parse(&app.package_info().version.to_string())
-        .map_err(|_| plugin_error("Internal", "NoteGen application version is invalid"))?;
+        .map_err(|_| plugin_error("Internal", "Sixu application version is invalid"))?;
     let (api_operator, api_target) =
         parse_api_requirement(&release.api_version, "Marketplace release apiVersion")
             .map_err(|_| {
@@ -5856,7 +5856,7 @@ pub async fn plugin_uninstall(
     if !is_valid_plugin_id(&plugin_id) || is_reserved_host_plugin_id(&plugin_id) {
         return Err(plugin_error(
             "InvalidManifest",
-            "Plugin id is invalid or belongs to the reserved NoteGen host namespace",
+            "Plugin id is invalid or belongs to the reserved Sixu host namespace",
         ));
     }
     let mut state = load_plugin_state(&app)?;
@@ -6168,7 +6168,7 @@ fn remove_plugin_recovery_copies(
             // files rather than race it; a retry after restart can finish.
             return Err(plugin_error(
                 "Io",
-                "Legacy plugin data is still in use; restart NoteGen and retry data cleanup",
+                "Legacy plugin data is still in use; restart Sixu and retry data cleanup",
             ));
         }
         // Explicit save cancels the pending timer before dropping the resource.

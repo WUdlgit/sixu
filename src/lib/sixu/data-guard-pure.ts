@@ -47,6 +47,30 @@ export interface StoreRecoveryNotice {
   detectedAt: number
 }
 
+export type RecoveryNotice =
+  | { kind: 'import-result'; outcome: DataImportOutcome }
+  | { kind: 'store-recovery'; notice: StoreRecoveryNotice }
+  | { kind: 'data-profiles'; profiles: DataProfileInfo[] }
+
+/**
+ * At most one recovery notice is shown at a time. The order is part of the
+ * contract: a finished import is an outcome the user must see, a damaged
+ * store.json warns that settings may be lost, and an offer to import another
+ * local profile only appears when there is nothing else to report.
+ */
+export function chooseRecoveryNotice(input: {
+  importOutcome: DataImportOutcome | null
+  storeRecovery: StoreRecoveryNotice | null
+  dataProfiles: DataProfileInfo[] | null
+}): RecoveryNotice | null {
+  if (input.importOutcome) return { kind: 'import-result', outcome: input.importOutcome }
+  if (input.storeRecovery) return { kind: 'store-recovery', notice: input.storeRecovery }
+  if (input.dataProfiles && input.dataProfiles.length > 0) {
+    return { kind: 'data-profiles', profiles: input.dataProfiles }
+  }
+  return null
+}
+
 export function describeStoreRecovery(notice: StoreRecoveryNotice): string {
   return `检测到配置文件 store.json 损坏，已保留副本：${notice.backupPath}。模型和部分设置可能需要重新配置，也可以在“设置 → 备份”里恢复最近一次备份。`
 }

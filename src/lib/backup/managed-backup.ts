@@ -30,7 +30,8 @@ export interface ManagedBackupRestoreResult {
 const SETTINGS_CHANGED_EVENT = 'notegen-managed-backup-settings-changed'
 const RUNTIME_CHECK_INTERVAL = 30 * 60 * 1000
 const INITIAL_CHECK_DELAY = 10 * 1000
-const DEFAULT_RETENTION = 10
+/** Default retention for a managed backup; exporters use it to seed settings. */
+export const DEFAULT_MANAGED_BACKUP_RETENTION = 10
 
 let runtimeTimer: ReturnType<typeof setTimeout> | null = null
 let runtimeInterval: ReturnType<typeof setInterval> | null = null
@@ -42,7 +43,7 @@ function normalizeError(error: unknown): string {
 }
 
 function normalizeRetention(value: unknown): number {
-  const retention = typeof value === 'number' ? Math.round(value) : DEFAULT_RETENTION
+  const retention = typeof value === 'number' ? Math.round(value) : DEFAULT_MANAGED_BACKUP_RETENTION
   return Math.min(100, Math.max(1, retention))
 }
 

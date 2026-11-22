@@ -1,7 +1,6 @@
-use std::io;
 use std::path::{Path, PathBuf};
 use winreg::enums::{
-    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY, KEY_WRITE,
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
 };
 use winreg::RegKey;
 
@@ -139,86 +138,4 @@ pub fn update_target(version: &str) -> Result<String, String> {
         arch => return Err(format!("Unsupported Windows update architecture: {arch}")),
     };
     Ok(format!("windows-{arch}-{installer}"))
-}
-
-// Never run the NSIS uninstaller: it would delete files now owned by MSI.
-// Only remove the known per-user NSIS entry when the running release has an
-// MSI registration for this exact version and directory. Separate installs,
-// pure NSIS installs and installations with incomplete evidence are untouched.
-pub fn cleanup_legacy_nsis(version: &str) -> io::Result<()> {
-    let executable = std::env::current_exe()?;
-    if executable.file_name().and_then(|name| name.to_str()) != Some("note-gen.exe") {
-        return Ok(());
-    }
-    let Some(parent) = executable.parent() else {
-        return Ok(());
-    };
-    let install_dir = std::fs::canonicalize(parent)?;
-    if !has_current_msi(&install_dir, version) {
-        return Ok(());
-    }
-
-    for view in [KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
-        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        let legacy_path = format!(r"{UNINSTALL_KEY}\NoteGen");
-        let legacy = match hkcu.open_subkey_with_flags(&legacy_path, KEY_READ | view) {
-            Ok(key) => key,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(error),
-        };
-        let is_nsis = match legacy.get_value::<u32, _>("WindowsInstaller") {
-            Ok(value) => value == 0,
-            Err(error) => error.kind() == io::ErrorKind::NotFound,
-        };
-        // A current NSIS registration may own these files after a manual reinstall.
-        // Leave ambiguous same-version installations intact instead of deleting it.
-        if legacy.get_value::<String, _>("DisplayVersion").ok().as_deref() == Some(version) {
-            continue;
-        }
-        if legacy
-            .get_value::<String, _>("DisplayName")
-            .ok()
-            .as_deref()
-            != Some("NoteGen")
-            || !is_nsis
-            || legacy.get_value::<u32, _>("NoModify").ok() != Some(1)
-            || legacy.get_value::<u32, _>("NoRepair").ok() != Some(1)
-            || !install_location(&legacy)
-                .is_some_and(|location| same_directory(&location, &install_dir))
-        {
-            continue;
-        }
-        let Ok(command) = legacy.get_value::<String, _>("UninstallString") else {
-            continue;
-        };
-        // Tauri NSIS writes a quoted executable path without arguments.
-        let Some(uninstaller) = command
-            .strip_prefix('"')
-            .and_then(|value| value.strip_suffix('"'))
-        else {
-            continue;
-        };
-        let uninstaller = Path::new(uninstaller);
-        if uninstaller.file_name().and_then(|name| name.to_str()) != Some("uninstall.exe")
-            || !uninstaller
-                .parent()
-                .and_then(|path| std::fs::canonicalize(path).ok())
-                .is_some_and(|location| same_directory(&location, &install_dir))
-        {
-            continue;
-        }
-        drop(legacy);
-        let uninstall = hkcu.open_subkey_with_flags(UNINSTALL_KEY, KEY_WRITE | view)?;
-        // Remove the dangerous Apps entry first, even if deleting the old
-        // executable later fails (for example because antivirus has it open).
-        uninstall.delete_subkey_with_flags("NoteGen", view)?;
-        let old_uninstaller = install_dir.join("uninstall.exe");
-        match std::fs::symlink_metadata(&old_uninstaller) {
-            Ok(metadata) if metadata.file_type().is_file() => std::fs::remove_file(old_uninstaller)?,
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(())
 }

@@ -100,7 +100,7 @@ impl LocalMcpState {
             .lock()
             .map_err(|_| ApiError::internal("Local MCP state is unavailable"))?
             .clone()
-            .ok_or_else(|| ApiError::unavailable("NoteGen is starting"))
+            .ok_or_else(|| ApiError::unavailable("Sixu is starting"))
     }
 
     fn persist_connections(&self) -> Result<(), String> {
@@ -109,7 +109,7 @@ impl LocalMcpState {
             .lock()
             .map_err(|_| "Local MCP state is unavailable".to_string())?
             .clone()
-            .ok_or_else(|| "NoteGen is starting".to_string())?;
+            .ok_or_else(|| "Sixu is starting".to_string())?;
         let connections = self
             .connections
             .lock()
@@ -126,7 +126,7 @@ impl LocalMcpState {
             .lock()
             .map_err(|_| "Local MCP state is unavailable".to_string())?
             .clone()
-            .ok_or_else(|| "NoteGen is starting".to_string())?;
+            .ok_or_else(|| "Sixu is starting".to_string())?;
         let store = app.store(STORE_PATH).map_err(|error| error.to_string())?;
         store.set(STORE_ENABLED_KEY, json!(enabled));
         store.save().map_err(|error| error.to_string())
@@ -138,7 +138,7 @@ impl LocalMcpState {
             .lock()
             .map_err(|_| "Local MCP state is unavailable".to_string())?
             .clone()
-            .ok_or_else(|| "NoteGen is starting".to_string())?;
+            .ok_or_else(|| "Sixu is starting".to_string())?;
         let store = app.store(STORE_PATH).map_err(|error| error.to_string())?;
         store.set(STORE_PORT_KEY, json!(port));
         store.save().map_err(|error| error.to_string())
@@ -333,13 +333,13 @@ fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "notegen_get_context",
-            "description": "Get the current NoteGen workspace and live editor context. Connections follow the workspace currently open in NoteGen.",
+            "description": "Get the current Sixu workspace and live editor context. Connections follow the workspace currently open in Sixu.",
             "inputSchema": empty,
             "annotations": read_annotations(),
         }),
         json!({
             "name": "notegen_search",
-            "description": "Search NoteGen articles, records, and canvases. Results are candidates; use notegen_read_sources to read the sources you need.",
+            "description": "Search Sixu articles, records, and canvases. Results are candidates; use notegen_read_sources to read the sources you need.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -380,7 +380,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "note_list",
-            "description": "List Markdown files in the current NoteGen workspace, optionally restricted to a folder.",
+            "description": "List Markdown files in the current Sixu workspace, optionally restricted to a folder.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "folderPath": { "type": "string" }, "recursive": { "type": "boolean", "default": true } },
@@ -508,7 +508,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "note_delete",
-            "description": "Move a Markdown note to the operating system trash and update NoteGen state.",
+            "description": "Move a Markdown note to the operating system trash and update Sixu state.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "filePath": { "type": "string" } },
@@ -524,7 +524,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "note_open",
-            "description": "Open an existing Markdown note in the NoteGen editor.",
+            "description": "Open an existing Markdown note in the Sixu editor.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "filePath": { "type": "string" } },
@@ -535,100 +535,100 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "tag_list",
-            "description": "List NoteGen record tags.",
+            "description": "List Sixu record tags.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
             "annotations": read_annotations(),
         }),
         json!({
-            "name": "record_list", "description": "List NoteGen records, optionally filtered by tag.",
+            "name": "record_list", "description": "List Sixu records, optionally filtered by tag.",
             "inputSchema": { "type": "object", "properties": { "tagId": { "type": "integer", "minimum": 1 }, "includeDeleted": { "type": "boolean", "default": false } }, "additionalProperties": false },
             "annotations": read_annotations(),
         }),
         json!({
-            "name": "record_create", "description": "Create a NoteGen record and update its knowledge index.",
+            "name": "record_create", "description": "Create a Sixu record and update its knowledge index.",
             "inputSchema": { "type": "object", "properties": { "tagId": { "type": "integer", "minimum": 1 }, "type": { "type": "string", "enum": ["scan", "text", "image", "link", "file", "recording", "todo"], "default": "text" }, "content": { "type": "string" }, "description": { "type": "string" }, "url": { "type": "string" } }, "required": ["tagId"], "additionalProperties": false },
             "annotations": write_annotations(false),
         }),
         json!({
-            "name": "record_update", "description": "Update an existing NoteGen record.",
+            "name": "record_update", "description": "Update an existing Sixu record.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 }, "tagId": { "type": "integer", "minimum": 1 }, "content": { "type": "string" }, "description": { "type": "string" }, "url": { "type": "string" } }, "required": ["id"], "additionalProperties": false },
             "annotations": write_annotations(true),
         }),
         json!({
-            "name": "record_delete", "description": "Move a NoteGen record to its trash.",
+            "name": "record_delete", "description": "Move a Sixu record to its trash.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 } }, "required": ["id"], "additionalProperties": false },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
         }),
         json!({
-            "name": "record_restore", "description": "Restore a NoteGen record from its trash.",
+            "name": "record_restore", "description": "Restore a Sixu record from its trash.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 } }, "required": ["id"], "additionalProperties": false },
             "annotations": write_annotations(false),
         }),
         json!({
-            "name": "conversation_list", "description": "List NoteGen conversations.",
+            "name": "conversation_list", "description": "List Sixu conversations.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }, "annotations": read_annotations(),
         }),
         json!({
-            "name": "conversation_read", "description": "Read a NoteGen conversation and a page of its messages.",
+            "name": "conversation_read", "description": "Read a Sixu conversation and a page of its messages.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 }, "offset": { "type": "integer", "minimum": 0 }, "limit": { "type": "integer", "minimum": 1, "maximum": 200 } }, "required": ["id"], "additionalProperties": false },
             "annotations": read_annotations(),
         }),
         json!({
-            "name": "conversation_create", "description": "Create a NoteGen conversation.",
+            "name": "conversation_create", "description": "Create a Sixu conversation.",
             "inputSchema": { "type": "object", "properties": { "title": { "type": "string" } }, "required": ["title"], "additionalProperties": false }, "annotations": write_annotations(false),
         }),
         json!({
-            "name": "conversation_append", "description": "Append a user or assistant message to a NoteGen conversation. The system alias is accepted for compatibility.",
+            "name": "conversation_append", "description": "Append a user or assistant message to a Sixu conversation. The system alias is accepted for compatibility.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 }, "role": { "type": "string", "enum": ["user", "assistant", "system"] }, "content": { "type": "string" } }, "required": ["id", "role", "content"], "additionalProperties": false }, "annotations": write_annotations(false),
         }),
         json!({
-            "name": "conversation_rename", "description": "Rename a NoteGen conversation.",
+            "name": "conversation_rename", "description": "Rename a Sixu conversation.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 }, "title": { "type": "string" } }, "required": ["id", "title"], "additionalProperties": false }, "annotations": write_annotations(true),
         }),
         json!({
-            "name": "conversation_open", "description": "Open a NoteGen conversation in the app.",
+            "name": "conversation_open", "description": "Open a Sixu conversation in the app.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 } }, "required": ["id"], "additionalProperties": false }, "annotations": read_annotations(),
         }),
         json!({
-            "name": "conversation_delete", "description": "Permanently delete a NoteGen conversation and its messages.",
+            "name": "conversation_delete", "description": "Permanently delete a Sixu conversation and its messages.",
             "inputSchema": { "type": "object", "properties": { "id": { "type": "integer", "minimum": 1 } }, "required": ["id"], "additionalProperties": false },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
         }),
         json!({
-            "name": "canvas_list", "description": "List NoteGen canvas projects.",
+            "name": "canvas_list", "description": "List Sixu canvas projects.",
             "inputSchema": { "type": "object", "properties": { "includeDeleted": { "type": "boolean", "default": false } }, "additionalProperties": false }, "annotations": read_annotations(),
         }),
         json!({
-            "name": "canvas_create", "description": "Create a NoteGen native canvas.",
+            "name": "canvas_create", "description": "Create a Sixu native canvas.",
             "inputSchema": { "type": "object", "properties": { "title": { "type": "string" }, "canvasType": { "type": "string", "enum": ["blank", "flowchart", "mindmap", "timeline", "quadrant", "kanban", "swot"], "default": "blank" } }, "required": ["title"], "additionalProperties": false }, "annotations": write_annotations(false),
         }),
         json!({
-            "name": "canvas_read", "description": "Read a NoteGen canvas including nodes, edges, positions, and settings.",
+            "name": "canvas_read", "description": "Read a Sixu canvas including nodes, edges, positions, and settings.",
             "inputSchema": { "type": "object", "properties": { "canvasId": { "type": "string" } }, "required": ["canvasId"], "additionalProperties": false }, "annotations": read_annotations(),
         }),
         json!({
-            "name": "canvas_open", "description": "Open a canvas in the NoteGen interface.",
+            "name": "canvas_open", "description": "Open a canvas in the Sixu interface.",
             "inputSchema": { "type": "object", "properties": { "canvasId": { "type": "string" } }, "required": ["canvasId"], "additionalProperties": false }, "annotations": read_annotations(),
         }),
         json!({
-            "name": "canvas_create_diagram", "description": "Create a complete diagram on a NoteGen canvas from named nodes and edges.",
+            "name": "canvas_create_diagram", "description": "Create a complete diagram on a Sixu canvas from named nodes and edges.",
             "inputSchema": { "type": "object", "properties": { "canvasId": { "type": "string" }, "replaceExisting": { "type": "boolean" }, "nodes": { "type": "array", "minItems": 1, "items": { "type": "object", "properties": { "id": { "type": "string" }, "nodeType": { "type": "string" }, "label": { "type": "string" }, "description": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } }, "required": ["id", "nodeType", "label", "x", "y"], "additionalProperties": false } }, "edges": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "source": { "type": "string" }, "target": { "type": "string" }, "label": { "type": "string" } }, "required": ["id", "source", "target"], "additionalProperties": false } } }, "required": ["canvasId", "replaceExisting", "nodes", "edges"], "additionalProperties": false }, "annotations": write_annotations(true),
         }),
         json!({
-            "name": "canvas_apply_operations", "description": "Incrementally add, update, move, or delete nodes and edges on a NoteGen canvas.",
+            "name": "canvas_apply_operations", "description": "Incrementally add, update, move, or delete nodes and edges on a Sixu canvas.",
             "inputSchema": { "type": "object", "properties": { "canvasId": { "type": "string" }, "operations": { "type": "array", "minItems": 1, "items": { "type": "object", "properties": { "type": { "type": "string", "enum": ["add_node", "update_node", "delete_node", "add_edge", "delete_edge", "clear"] }, "id": { "type": "string" }, "nodeType": { "type": "string" }, "label": { "type": "string" }, "description": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "source": { "type": "string" }, "target": { "type": "string" } }, "required": ["type"], "additionalProperties": false } } }, "required": ["canvasId", "operations"], "additionalProperties": false }, "annotations": write_annotations(false),
         }),
         json!({
-            "name": "canvas_rename", "description": "Rename a NoteGen canvas.",
+            "name": "canvas_rename", "description": "Rename a Sixu canvas.",
             "inputSchema": { "type": "object", "properties": { "canvasId": { "type": "string" }, "title": { "type": "string" } }, "required": ["canvasId", "title"], "additionalProperties": false }, "annotations": write_annotations(true),
         }),
         json!({
-            "name": "canvas_delete", "description": "Move a NoteGen canvas to its trash.",
+            "name": "canvas_delete", "description": "Move a Sixu canvas to its trash.",
             "inputSchema": { "type": "object", "properties": { "canvasId": { "type": "string" } }, "required": ["canvasId"], "additionalProperties": false },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
         }),
         json!({
-            "name": "canvas_restore", "description": "Restore a NoteGen canvas from its trash.",
+            "name": "canvas_restore", "description": "Restore a Sixu canvas from its trash.",
             "inputSchema": { "type": "object", "properties": { "canvasId": { "type": "string" } }, "required": ["canvasId"], "additionalProperties": false }, "annotations": write_annotations(false),
         }),
     ]
@@ -661,7 +661,7 @@ async fn request_frontend(
     if !state.ready.load(Ordering::Relaxed) {
         return Err(BridgeError {
             code: "not_ready".to_string(),
-            message: "NoteGen is still initializing".to_string(),
+            message: "Sixu is still initializing".to_string(),
             data: None,
         });
     }
@@ -715,7 +715,7 @@ async fn request_frontend(
             }
             Err(BridgeError {
                 code: "request_timeout".to_string(),
-                message: "NoteGen did not respond within 120 seconds".to_string(),
+                message: "Sixu did not respond within 120 seconds".to_string(),
                 data: None,
             })
         }
@@ -744,10 +744,10 @@ async fn handle_mcp(
                 "capabilities": { "tools": { "listChanged": false } },
                 "serverInfo": {
                     "name": "notegen",
-                    "title": "NoteGen Local MCP",
+                    "title": "Sixu Local MCP",
                     "version": http.app.package_info().version.to_string(),
                 },
-                "instructions": "This connection follows the workspace currently open in NoteGen. Use notegen_get_context when the task depends on the active workspace or editor. For knowledge retrieval, call notegen_search first, then use notegen_read_sources to read the relevant candidates. Before changing a note, call note_read and pass its revision as expectedRevision to note_update, note_append, or note_patch. Prefer note_patch for localized edits and note_update only when replacing the complete document. Resolve paths, IDs, and revisions with list, search, or read tools instead of guessing them. Only delete, move, rename, clear, or replace content when the user's intent is explicit."
+                "instructions": "This connection follows the workspace currently open in Sixu. Use notegen_get_context when the task depends on the active workspace or editor. For knowledge retrieval, call notegen_search first, then use notegen_read_sources to read the relevant candidates. Before changing a note, call note_read and pass its revision as expectedRevision to note_update, note_append, or note_patch. Prefer note_patch for localized edits and note_update only when replacing the complete document. Resolve paths, IDs, and revisions with list, search, or read tools instead of guessing them. Only delete, move, rename, clear, or replace content when the user's intent is explicit."
             }),
         ),
         "ping" => jsonrpc_result(id, json!({})),
@@ -759,7 +759,7 @@ async fn handle_mcp(
                 jsonrpc_error(
                     id,
                     -32602,
-                    format!("Unknown NoteGen tool: {name}"),
+                    format!("Unknown Sixu tool: {name}"),
                     Some(json!({ "code": "unknown_tool" })),
                 )
             } else {

@@ -48,9 +48,9 @@ fn resolve_icloud_sync_folder() -> Result<String, String> {
     }
 
     let container = unsafe { manager.URLForUbiquityContainerIdentifier(None) }
-        .ok_or_else(|| "NoteGen could not access its iCloud container.".to_string())?;
+        .ok_or_else(|| "Sixu could not access its iCloud container.".to_string())?;
     let container_path = unsafe { container.path() }
-        .ok_or_else(|| "NoteGen could not resolve its iCloud container path.".to_string())?
+        .ok_or_else(|| "Sixu could not resolve its iCloud container path.".to_string())?
         .to_string();
     let documents = PathBuf::from(container_path).join("Documents");
     fs::create_dir_all(&documents)

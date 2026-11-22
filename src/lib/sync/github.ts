@@ -499,7 +499,7 @@ export async function createSyncRepo(name: string, isPrivate?: boolean) {
       headers,
       body: JSON.stringify({
         name,
-        description: 'This is a NoteGen sync repository.',
+        description: 'This is a Sixu sync repository.',
         private: isPrivate
       }),
       proxy

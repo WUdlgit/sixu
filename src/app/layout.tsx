@@ -9,6 +9,7 @@ import { getSyncPushQueue } from "@/lib/sync/sync-push-queue";
 import { ConsoleFilter } from "@/components/console-filter";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DeveloperModeController } from "@/components/developer-mode-controller";
+import { UnsavedCloseGuard } from '@/components/sixu/unsaved-close-guard'
 import { AppLockGate } from "@/components/app-lock-gate";
 import { CustomCssController } from "@/components/custom-css-controller";
 import { STARTUP_BOOTSTRAP } from '@/lib/sixu/startup-diagnostics';
@@ -54,6 +55,7 @@ export default function RootLayout({
         </head>
         <body suppressHydrationWarning>
           <ConsoleFilter />
+          <UnsavedCloseGuard />
           <DeveloperModeController />
           <CustomCssController />
           <Suspense>

@@ -279,7 +279,7 @@ export function MarketplaceTab({ query, onQueryChange, onInstalled, installPlugi
                     {busy ? <Spinner data-icon="inline-start" /> : <PackagePlus data-icon="inline-start" />}
                     {catalog?.stale || !release
                       ? displayedRelease
-                        ? `NoteGen ≥ ${displayedRelease.minAppVersion}`
+                        ? `Sixu ≥ ${displayedRelease.minAppVersion}`
                         : t('market.unavailable')
                       : installedPlugin
                         ? t('actions.installed')

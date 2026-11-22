@@ -126,13 +126,13 @@ export async function updateCanvasDragPresence(
   if (!session) return
   session.transport.updateCanvasPresence(
     nodes.slice(0, 100).map(node => ({ id: node.id, x: node.position.x, y: node.position.y })),
-    'NoteGen',
+    'Sixu',
   )
 }
 
 export async function clearCanvasDragPresence(canvasId: string) {
   const session = await sessions.get(canvasId)
-  if (session) session.transport.updateCanvasPresence([], 'NoteGen')
+  if (session) session.transport.updateCanvasPresence([], 'Sixu')
 }
 
 async function getCanvasSession(canvasId: string, initial: CanvasDocument) {

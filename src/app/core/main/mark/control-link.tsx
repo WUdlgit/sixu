@@ -133,9 +133,10 @@ export function ControlLink({ pageUrl, browserTabId, browserToolbar = false }: {
     await checkClipboard()
   }, [browserToolbar, checkClipboard, pageUrl])
 
-  const handleOpen = useCallback(async () => {
+  const handleOpen = useCallback(async (payload?: { prefillUrl: string }) => {
     setOpen(true)
-    await prepareUrl()
+    if (payload?.prefillUrl) setUrl(payload.prefillUrl)
+    else await prepareUrl()
   }, [prepareUrl])
 
   const handleOpenChange = useCallback(async (open: boolean) => {

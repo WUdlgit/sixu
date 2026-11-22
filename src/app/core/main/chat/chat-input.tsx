@@ -15,21 +15,20 @@ import { getDefaultArticleAbsolutePath, getFilePathOptions, getWorkspacePath } f
 import { ChatSend, type ChatSendHandle } from "./chat-send"
 import { isLinkedFolder, LinkedResource, MarkdownFile, LinkedFolder } from "@/lib/files"
 import emitter from "@/lib/emitter"
-import { ChatToolsDrawer } from "@/app/mobile/chat/components/chat-tools-drawer"
 import { useIsMobile } from '@/hooks/use-mobile'
 import { ImageAttachments, ImageAttachment } from "./image-attachments"
-import { ImageIcon } from "lucide-react"
+import { Paperclip } from "lucide-react"
+import { isTauri } from "@tauri-apps/api/core"
+import { attachmentPathKey, prepareAttachmentBatch } from "@/lib/attachment-ingestion"
 import { isMobileDevice } from '@/lib/check'
 import type { PendingQuote } from "@/stores/chat"
-import { AgentPermissionModeSelect } from "./agent-permission-mode"
 import { AgentPendingMessageList } from "./agent-pending-message-list"
-import { ContextUsageIndicator } from "./context-usage-indicator"
 import { readFile, readTextFile, writeFile, BaseDirectory, exists, mkdir, stat } from "@tauri-apps/plugin-fs"
 import { ShineBorder } from "@/components/ui/shine-border"
 import { toast } from "@/hooks/use-toast"
 import { cn } from "@/lib/utils"
-import { buildTypingFrames } from './onboarding-typing'
-import { ChatToolsPopover } from './chat-tools-popover'
+import { PromptSelect } from './prompt-select'
+import { ModelSelect } from './model-select'
 import { AttachmentAddMenu } from './attachment-add-menu'
 import { PendingFileAttachments } from './chat-file-attachments'
 import {
@@ -49,7 +48,6 @@ import {
   getLinkedResourceContextKey,
   getMentionedContextKey,
   getQuoteContextKey,
-  getSkillContextKey,
   type MentionedContext,
   type MentionedRecord,
 } from './chat-context-strip'
@@ -59,7 +57,6 @@ import { getRecordIdFromTabPath, getRecordTabPath } from '@/app/core/main/mark/m
 import { getCanvasIdFromTabPath, getCanvasTabPath } from '@/app/core/main/canvas/canvas-tab'
 import { getMarkById, type Mark } from '@/db/marks'
 import type { CanvasProject, CanvasSelectionContext } from '@/types/canvas'
-import type { SkillMetadata } from '@/lib/skills/types'
 
 const MAX_IMAGE_ATTACHMENTS = 6
 const MAX_IMAGE_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024
@@ -130,9 +127,6 @@ export const ChatInput = React.memo(function ChatInput() {
     loading,
     setLinkedResource: setChatLinkedResource,
     setLinkedResourcePreview,
-    linkedResourcePreview,
-    onboardingPromptDraft,
-    setOnboardingPromptDraft,
     pendingQuote,
     setPendingQuote,
     clearPendingQuote,
@@ -145,7 +139,6 @@ export const ChatInput = React.memo(function ChatInput() {
   const {
     activeFilePath,
     activeTabId,
-    currentArticle,
     openTabs,
   } = useArticleStore()
   const isMobile = useIsMobile()
@@ -193,10 +186,7 @@ export const ChatInput = React.memo(function ChatInput() {
       mobileActiveContexts.canvasId ? getCanvasTabPath(mobileActiveContexts.canvasId) : null,
     ].filter((path): path is string => Boolean(path))
   }, [activeDesktopTabPath, isMobile, mobileActiveContexts])
-  const contextualActiveFilePath = !isMobile || mobileActiveContexts.articlePath
-    ? activeFilePath
-    : ''
-  const contextualCurrentArticle = contextualActiveFilePath ? currentArticle : ''
+
   const storedCanvasSelectionContext = useCanvasStore(state => state.selectionContext)
   const [lockedCanvasContext, setLockedCanvasContext] = useState<CanvasSelectionContext | null>(null)
   const canvasSelectionContext = lockedCanvasContext || (!isMobile || mobileActiveContexts.canvasId
@@ -217,15 +207,17 @@ export const ChatInput = React.memo(function ChatInput() {
   const dismissedNotePathRef = useRef<string | null>(null)
   const [attachedImages, setAttachedImages] = useState<ImageAttachment[]>([])
   const [fileAttachments, setFileAttachments] = useState<RuntimeChatAttachment[]>([])
-  const [pendingFolderAttachments, setPendingFolderAttachments] = useState(0)
-  const [contextUsageLinkedContent, setContextUsageLinkedContent] = useState('')
-  const [isImageDragOver, setIsImageDragOver] = useState(false)
+  const [pendingAttachments, setPendingAttachments] = useState(0)
+  const nativePasteRef = useRef<Promise<boolean> | null>(null)
+  const browserFilePathsRef = useRef(new Map<string, string>())
+  const browserFileNamesRef = useRef(new Map<string, string>())
+  const windowsPaths = typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent)
+  const [isAttachmentDragOver, setIsAttachmentDragOver] = useState(false)
   const [composerMenu, setComposerMenu] = useState<{
     mode: ComposerMenuMode
     start: number
     query: string
   } | null>(null)
-  const [selectedSkills, setSelectedSkills] = useState<SkillMetadata[]>([])
   const [activeTabContexts, setActiveTabContexts] = useState<MentionedContext[]>([])
   const [mentionedContexts, setMentionedContexts] = useState<MentionedContext[]>([])
   const chatSendRef = useRef<ChatSendHandle | null>(null)
@@ -233,9 +225,7 @@ export const ChatInput = React.memo(function ChatInput() {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const isMobileDevice_ = isMobileDevice()
-  const imageDragDepthRef = useRef(0)
-  const onboardingAgentPromptArmedRef = useRef(false)
-  const onboardingTypingTimerRefs = useRef<number[]>([])
+  const attachmentDragDepthRef = useRef(0)
   const maxImageSizeLabel = formatFileSize(MAX_IMAGE_ATTACHMENT_SIZE_BYTES)
   const [lockedQuote, setLockedQuote] = useState<PendingQuote | null>(null)
   const activeQuote = lockedQuote || pendingQuote || editorSelectionQuote
@@ -305,119 +295,9 @@ export const ChatInput = React.memo(function ChatInput() {
         ? activeQuote.articlePath : `file:${activeQuote.articlePath}`)
     }
     if (canvasSelectionContext) keys.add(`canvas:${canvasSelectionContext.canvasId}`)
-    for (const skill of selectedSkills) keys.add(`skill:${skill.id}`)
     for (const attachment of fileAttachments) keys.add(`${attachment.kind}:${attachment.path}`)
     return keys
-  }, [activeQuote, canvasSelectionContext, fileAttachments, linkedResource, selectedSkills, visibleActiveTabContexts, visibleMentionedContexts])
-
-  const contextUsageLinkedResourceIsActiveFile = Boolean(
-    linkedResource
-    && !isLinkedFolder(linkedResource)
-    && contextualActiveFilePath
-    && (
-      linkedResource.relativePath === contextualActiveFilePath
-      || linkedResource.path === contextualActiveFilePath
-      || linkedResource.name === contextualActiveFilePath.split('/').pop()
-    )
-  )
-  const contextUsageAgentRuntime = React.useMemo(() => {
-    if (!agentState.isRunning) {
-      return ''
-    }
-
-    try {
-      return JSON.stringify({
-        currentThought: agentState.currentThought,
-        completedSteps: agentState.completedSteps,
-        toolCalls: agentState.toolCalls,
-      })
-    } catch {
-      return ''
-    }
-  }, [
-    agentState.completedSteps,
-    agentState.currentThought,
-    agentState.isRunning,
-    agentState.toolCalls,
-  ])
-  const contextUsageAdditionalContext = React.useMemo(() => [
-    contextualCurrentArticle,
-    contextUsageLinkedResourceIsActiveFile ? '' : linkedResourcePreview,
-    contextUsageLinkedContent,
-    linkedResource && !contextUsageLinkedResourceIsActiveFile
-      ? `${linkedResource.name}\n${linkedResource.relativePath}`
-      : '',
-    activeQuote?.fullContent,
-    ...(isMobile ? [] : lockedBrowserPages.map(page => page.context)),
-    contextUsageAgentRuntime,
-    canvasSelectionContext ? JSON.stringify(canvasSelectionContext) : '',
-    ...visibleActiveTabContexts.map(context => {
-      if (context.kind === 'record') return context.record.fullContent
-      if (context.kind === 'canvas') return JSON.stringify(context.canvas)
-      return `${context.file.name}\n${context.file.relativePath}`
-    }),
-    ...visibleMentionedContexts.map(context => {
-      if (context.kind === 'file') {
-        return `${context.file.name}\n${context.file.relativePath}`
-      }
-      if (context.kind === 'record') {
-        return context.record.fullContent
-      }
-      return JSON.stringify(context.canvas)
-    }),
-    ...fileAttachments.map(attachment => attachment.preview || ''),
-  ].filter(Boolean).join('\n\n'), [
-    activeQuote?.fullContent,
-    contextualCurrentArticle,
-    contextUsageAgentRuntime,
-    canvasSelectionContext,
-    fileAttachments,
-    isMobile,
-    contextUsageLinkedContent,
-    linkedResource,
-    contextUsageLinkedResourceIsActiveFile,
-    linkedResourcePreview,
-    lockedBrowserPages,
-    visibleMentionedContexts,
-    visibleActiveTabContexts,
-  ])
-
-  useEffect(() => {
-    let cancelled = false
-
-    const loadLinkedContent = async () => {
-      if (!linkedResource || isLinkedFolder(linkedResource)) {
-        setContextUsageLinkedContent('')
-        return
-      }
-
-      if (contextUsageLinkedResourceIsActiveFile) {
-        setContextUsageLinkedContent('')
-        return
-      }
-
-      try {
-        const workspace = await getWorkspacePath()
-        const content = workspace.isCustom
-          ? await readTextFile(linkedResource.path)
-          : await getFilePathOptions(linkedResource.path).then(({ path, baseDir }) =>
-              readTextFile(path, { baseDir })
-            )
-        if (!cancelled) {
-          setContextUsageLinkedContent(content)
-        }
-      } catch {
-        if (!cancelled) {
-          setContextUsageLinkedContent('')
-        }
-      }
-    }
-
-    void loadLinkedContent()
-    return () => {
-      cancelled = true
-    }
-  }, [contextUsageLinkedResourceIsActiveFile, linkedResource])
+  }, [activeQuote, canvasSelectionContext, fileAttachments, linkedResource, visibleActiveTabContexts, visibleMentionedContexts])
 
   const applyTypedText = useCallback((value: string) => {
     setText(value)
@@ -470,15 +350,15 @@ export const ChatInput = React.memo(function ChatInput() {
     textarea.style.height = `${newHeight}px`
   }
 
-  function openComposerMenu(mode: 'resource' | 'skill') {
+  function openResourceMenu() {
     const textarea = textareaRef.current
     const start = textarea?.selectionEnd ?? text.length
     const prefix = start > 0 && !/\s/.test(text[start - 1]) ? ' ' : ''
-    const trigger = mode === 'resource' ? '@' : '/'
+    const trigger = '@'
     const nextText = `${text.slice(0, start)}${prefix}${trigger}${text.slice(start)}`
     const triggerStart = start + prefix.length
     applyTypedText(nextText)
-    setComposerMenu({ mode, start: triggerStart, query: '' })
+    setComposerMenu({ mode: 'resource', start: triggerStart, query: '' })
     window.requestAnimationFrame(() => {
       textareaRef.current?.focus()
       textareaRef.current?.setSelectionRange(triggerStart + 1, triggerStart + 1)
@@ -681,10 +561,7 @@ export const ChatInput = React.memo(function ChatInput() {
     }
   }
 
-  function removeSkill(skillId: string) {
-    setLockedKeys(current => current.filter(key => key !== getSkillContextKey(skillId)))
-    setSelectedSkills(current => current.filter(skill => skill.id !== skillId))
-  }
+
 
   function removeMentionedContext(key: string) {
     setLockedKeys(current => current.filter(item => item !== key))
@@ -721,10 +598,10 @@ export const ChatInput = React.memo(function ChatInput() {
 
   function appendFileAttachments(attachments: RuntimeChatAttachment[]) {
     setFileAttachments(prev => {
-      const existingPaths = new Set(prev.map(attachment => attachment.path.replace(/\\/g, '/').toLowerCase()))
+      const existingPaths = new Set(prev.map(attachment => attachmentPathKey(attachment.path, windowsPaths)))
       const next = [...prev]
       for (const attachment of attachments) {
-        const normalizedPath = attachment.path.replace(/\\/g, '/').toLowerCase()
+        const normalizedPath = attachmentPathKey(attachment.path, windowsPaths)
         if (existingPaths.has(normalizedPath)) continue
         existingPaths.add(normalizedPath)
         next.push(attachment)
@@ -753,11 +630,6 @@ export const ChatInput = React.memo(function ChatInput() {
     const lastImage = attachedImages.at(-1)
     if (lastImage) {
       removeImage(lastImage.id)
-      return true
-    }
-    const lastSkill = selectedSkills.at(-1)
-    if (lastSkill) {
-      removeSkill(lastSkill.id)
       return true
     }
     const lastMentionedContext = visibleMentionedContexts.at(-1)
@@ -1017,18 +889,80 @@ export const ChatInput = React.memo(function ChatInput() {
     }
   }
 
+  // The picker, Explorer paste and browser drop share attachment preparation and errors.
+  // Adding context never sends a message or imports the source into the note workspace.
+  async function addLocalFileAttachments(paths: string[]) {
+    setPendingAttachments(count => count + 1)
+    try {
+      const result = await prepareAttachmentBatch(paths, async path => {
+        const fileStat = await stat(path)
+        if (!fileStat.isFile) throw new Error('ATTACHMENT_NOT_A_FILE')
+        const attachment = await createFileAttachment(path)
+        return { ...attachment, name: browserFileNamesRef.current.get(path) || attachment.name }
+      }, fileAttachments.map(attachment => attachment.path), windowsPaths)
+      appendFileAttachments(result.attachments)
+      if (result.failedPaths.length > 0) {
+        showImageFailureToast(t('record.chat.input.addAttachment.readFailed', { count: result.failedPaths.length }))
+      }
+    } finally {
+      setPendingAttachments(count => count - 1)
+    }
+  }
+
+  async function addBrowserFileAttachments(files: File[]) {
+    setPendingAttachments(count => count + 1)
+    try {
+      const byIdentity = new Map(files.map(file => [`${file.name}:${file.size}:${file.lastModified}`, file]))
+      const result = await prepareAttachmentBatch([...byIdentity.keys()], async identity => {
+        const existing = browserFilePathsRef.current.get(identity)
+        if (existing) return existing
+        const file = byIdentity.get(identity)!
+        if (file.size > 50 * 1024 * 1024) throw new Error('ATTACHMENT_TOO_LARGE')
+        await mkdir(IMAGE_ATTACHMENT_DIR, { baseDir: BaseDirectory.AppData, recursive: true })
+        const safeName = file.name.replace(/[^a-zA-Z0-9.\u4e00-\u9fff_-]/g, '_') || 'attachment'
+        const relativePath = `${IMAGE_ATTACHMENT_DIR}/${crypto.randomUUID()}-${safeName}`
+        await writeFile(relativePath, new Uint8Array(await file.arrayBuffer()), { baseDir: BaseDirectory.AppData })
+        const { appDataDir, join } = await import('@tauri-apps/api/path')
+        const path = await join(await appDataDir(), relativePath)
+        browserFilePathsRef.current.set(identity, path)
+        browserFileNamesRef.current.set(path, file.name)
+        return path
+      })
+      await addLocalFileAttachments(result.attachments)
+      if (result.failedPaths.length) {
+        showImageFailureToast(t('record.chat.input.addAttachment.readFailed', { count: result.failedPaths.length }))
+      }
+    } finally {
+      setPendingAttachments(count => count - 1)
+    }
+  }
+
+  // Explorer's file-list clipboard can omit the DOM paste event entirely. Only an
+  // explicit paste gesture reads native clipboard files; text keeps its browser behaviour.
+  function pasteNativeFiles(): Promise<boolean> {
+    if (!isTauri() || isMobileDevice_) return Promise.resolve(false)
+    if (nativePasteRef.current) return nativePasteRef.current
+    const pending = (async () => {
+      const { hasFiles, readFiles } = await import('tauri-plugin-clipboard-api')
+      if (!await hasFiles()) return false
+      const paths = await readFiles()
+      if (!paths.length) return false
+      await addLocalFileAttachments(paths)
+      return true
+    })().catch(error => {
+      console.error('Failed to paste clipboard files:', error)
+      showImageFailureToast('无法读取剪贴板文件，请重试或使用“添加文件”。')
+      return false
+    }).finally(() => { nativePasteRef.current = null })
+    nativePasteRef.current = pending
+    return pending
+  }
+
   async function handleSelectLocalFiles() {
     try {
       const { open } = await import('@tauri-apps/plugin-dialog')
       const selected = await open({ multiple: true, directory: false })
-      if (!selected) return
-      const paths = Array.isArray(selected) ? selected : [selected]
-      const results = await Promise.allSettled(paths.map(createFileAttachment))
-      appendFileAttachments(results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []))
-      const failed = results.filter(result => result.status === 'rejected').length
-      if (failed > 0) {
-        showImageFailureToast(t('record.chat.input.addAttachment.readFailed', { count: failed }))
-      }
+      if (selected) await addLocalFileAttachments(Array.isArray(selected) ? selected : [selected])
     } catch (error) {
       console.error('Failed to select file attachments:', error)
       showImageFailureToast(t('record.chat.input.addAttachment.selectFailed'))
@@ -1054,7 +988,7 @@ export const ChatInput = React.memo(function ChatInput() {
   }
 
   async function handleMentionFolder(relativePath: string) {
-    setPendingFolderAttachments(count => count + 1)
+    setPendingAttachments(count => count + 1)
     replaceComposerMenuToken()
     try {
       const workspace = await getWorkspacePath()
@@ -1066,7 +1000,7 @@ export const ChatInput = React.memo(function ChatInput() {
       console.error('Failed to reference note folder:', error)
       showImageFailureToast(t('record.chat.input.addAttachment.readFailed', { count: 1 }))
     } finally {
-      setPendingFolderAttachments(count => count - 1)
+      setPendingAttachments(count => count - 1)
     }
   }
 
@@ -1113,38 +1047,25 @@ export const ChatInput = React.memo(function ChatInput() {
     }
   }
 
-  async function handlePaste(e: React.ClipboardEvent) {
-    const items = e.clipboardData?.items
-    if (!items) return
-
-    const imageItems = Array.from(items).filter(item => item.type.startsWith('image/'))
-    if (imageItems.length === 0) return
-
-    e.preventDefault()
-
-    const files = imageItems
-      .map(item => item.getAsFile())
-      .filter((file): file is File => Boolean(file))
-
+  async function addTransferredFiles(files: File[], source: 'paste' | 'file') {
+    const images = files.filter(file => isSupportedImageType(file.type) || isSupportedImageName(file.name))
+    const documents = files.filter(file => !images.includes(file))
+    if (documents.length) await addBrowserFileAttachments(documents)
     const remainingCount = MAX_IMAGE_ATTACHMENTS - attachedImages.length
-    const imageCandidateCount = files.filter(file => isSupportedImageType(file.type) || isSupportedImageName(file.name)).length
-    if (imageCandidateCount > remainingCount) {
-      showImageFailureToast(t('record.chat.input.imageAttachment.maxCount', {
-        count: MAX_IMAGE_ATTACHMENTS,
-      }))
+    if (images.length > remainingCount) {
+      showImageFailureToast(t('record.chat.input.imageAttachment.maxCount', { count: MAX_IMAGE_ATTACHMENTS }))
     }
-
-    const newImages = await buildAttachmentsFromBrowserFiles(files, 'paste', remainingCount)
-    appendImageAttachments(newImages, 'pasteSuccess')
+    const newImages = await buildAttachmentsFromBrowserFiles(images, source, remainingCount)
+    appendImageAttachments(newImages, source === 'paste' ? 'pasteSuccess' : 'dropSuccess')
   }
 
-  function hasImageTransfer(dataTransfer: DataTransfer) {
-    const items = Array.from(dataTransfer.items || [])
-    if (items.some(item => item.kind === 'file' && isSupportedImageType(item.type))) {
-      return true
-    }
-
-    return Array.from(dataTransfer.files || []).some(file => isSupportedImageType(file.type) || isSupportedImageName(file.name))
+  async function handlePaste(e: React.ClipboardEvent) {
+    const files = Array.from(e.clipboardData?.files || [])
+    // Prevent navigation/path insertion only for an actual file transfer. Ordinary
+    // text (including copied Markdown text) remains a normal text paste.
+    if (files.length) e.preventDefault()
+    if (await pasteNativeFiles()) return
+    if (files.length) await addTransferredFiles(files, 'paste')
   }
 
   function hasFileTransfer(dataTransfer: DataTransfer) {
@@ -1152,84 +1073,63 @@ export const ChatInput = React.memo(function ChatInput() {
     return items.some(item => item.kind === 'file') || Array.from(dataTransfer.files || []).length > 0
   }
 
-  function handleImageDragEnter(e: React.DragEvent<HTMLDivElement>) {
+  function handleAttachmentDragEnter(e: React.DragEvent<HTMLDivElement>) {
     if (!primaryModel || !hasFileTransfer(e.dataTransfer)) {
       return
     }
 
     e.preventDefault()
-    if (!hasImageTransfer(e.dataTransfer)) {
-      return
-    }
-
-    imageDragDepthRef.current += 1
-    setIsImageDragOver(true)
+    attachmentDragDepthRef.current += 1
+    setIsAttachmentDragOver(true)
   }
 
-  function handleImageDragOver(e: React.DragEvent<HTMLDivElement>) {
+  function handleAttachmentDragOver(e: React.DragEvent<HTMLDivElement>) {
     if (!primaryModel || !hasFileTransfer(e.dataTransfer)) {
       return
     }
 
     e.preventDefault()
     e.dataTransfer.dropEffect = 'copy'
-    if (hasImageTransfer(e.dataTransfer)) {
-      setIsImageDragOver(true)
-    }
+    setIsAttachmentDragOver(true)
   }
 
-  function handleImageDragLeave(e: React.DragEvent<HTMLDivElement>) {
-    if (!isImageDragOver && !hasImageTransfer(e.dataTransfer)) {
+  function handleAttachmentDragLeave(e: React.DragEvent<HTMLDivElement>) {
+    if (!isAttachmentDragOver && !hasFileTransfer(e.dataTransfer)) {
       return
     }
 
-    imageDragDepthRef.current = Math.max(0, imageDragDepthRef.current - 1)
-    if (imageDragDepthRef.current === 0) {
-      setIsImageDragOver(false)
+    attachmentDragDepthRef.current = Math.max(0, attachmentDragDepthRef.current - 1)
+    if (attachmentDragDepthRef.current === 0) {
+      setIsAttachmentDragOver(false)
     }
   }
 
-  async function handleImageDrop(e: React.DragEvent<HTMLDivElement>) {
+  async function handleAttachmentDrop(e: React.DragEvent<HTMLDivElement>) {
     if (!hasFileTransfer(e.dataTransfer)) {
-      imageDragDepthRef.current = 0
-      setIsImageDragOver(false)
+      attachmentDragDepthRef.current = 0
+      setIsAttachmentDragOver(false)
       return
     }
 
     e.preventDefault()
-    imageDragDepthRef.current = 0
-    setIsImageDragOver(false)
+    attachmentDragDepthRef.current = 0
+    setIsAttachmentDragOver(false)
 
     if (!primaryModel) {
       return
     }
 
-    const files = Array.from(e.dataTransfer.files || [])
-    const remainingCount = MAX_IMAGE_ATTACHMENTS - attachedImages.length
-    const imageCandidateCount = files.filter(file => isSupportedImageType(file.type) || isSupportedImageName(file.name)).length
-    if (imageCandidateCount > remainingCount) {
-      showImageFailureToast(t('record.chat.input.imageAttachment.maxCount', {
-        count: MAX_IMAGE_ATTACHMENTS,
-      }))
-    }
-
-    const newImages = await buildAttachmentsFromBrowserFiles(files, 'file', remainingCount)
-    appendImageAttachments(newImages, 'dropSuccess')
+    await addTransferredFiles(Array.from(e.dataTransfer.files || []), 'file')
   }
 
   // 处理发送后的清理工作
   function handleSent() {
-    if (onboardingAgentPromptArmedRef.current) {
-      onboardingAgentPromptArmedRef.current = false
-      emitter.emit('onboarding-step-complete', { step: 'ai-polish' })
-    }
     addToHistory(text)
     setText('')
     setComposerMenu(null)
     setHistoryIndex(-1)
     setAttachedImages([])
     setFileAttachments([])
-    setSelectedSkills(current => current.filter(skill => lockedKeys.includes(getSkillContextKey(skill.id))))
     setMentionedContexts(current => current.filter(context => lockedKeys.includes(getMentionedContextKey(context))))
     if (!lockedQuote) clearPendingQuote()
     if (isMobileDevice_ && !lockedQuote) {
@@ -1276,8 +1176,6 @@ export const ChatInput = React.memo(function ChatInput() {
       chatSendRef.current?.sendPrompt(prompt)
     })
     return () => {
-      onboardingTypingTimerRefs.current.forEach((timerId) => window.clearTimeout(timerId))
-      onboardingTypingTimerRefs.current = []
       emitter.off('revertChat')
       emitter.off('fileSelected')
       emitter.off('folderSelected')
@@ -1287,32 +1185,6 @@ export const ChatInput = React.memo(function ChatInput() {
       emitter.off('quick-prompt-send')
     }
   }, [setPendingQuote])
-
-  useEffect(() => {
-    if (!onboardingPromptDraft) {
-      return
-    }
-
-    onboardingAgentPromptArmedRef.current = true
-    onboardingTypingTimerRefs.current.forEach((timerId) => window.clearTimeout(timerId))
-    onboardingTypingTimerRefs.current = []
-    setText('')
-    setTimeout(() => {
-      textareaRef.current?.focus()
-    }, 50)
-
-    const frames = buildTypingFrames(onboardingPromptDraft, 2)
-    frames.forEach((frame, index) => {
-      const timerId = window.setTimeout(() => {
-        applyTypedText(frame)
-        if (index === frames.length - 1) {
-          onboardingTypingTimerRefs.current = []
-          setOnboardingPromptDraft(null)
-        }
-      }, 160 + index * 42)
-      onboardingTypingTimerRefs.current.push(timerId)
-    })
-  }, [applyTypedText, onboardingPromptDraft, setOnboardingPromptDraft])
 
   // 生成文件的行号预览（用于 AI 对话）
   async function generateFilePreview(filePath: string, isCustom: boolean, preferEditorContent: boolean = false): Promise<string> {
@@ -1529,16 +1401,16 @@ ${previewLines.join('\n')}
           isMobile
             ? "mobile-dock-surface gap-1 rounded-[1.35rem] p-1.5 transition-[background-color,border-color,transform] duration-200"
             : "gap-1 rounded-xl bg-background p-1 transition-colors",
-          isImageDragOver && (
+          isAttachmentDragOver && (
             isMobile
               ? "border-primary/50 bg-[hsl(var(--component-active-bg))]"
               : "border-primary bg-primary/5"
           )
         )}
-        onDragEnter={handleImageDragEnter}
-        onDragOver={handleImageDragOver}
-        onDragLeave={handleImageDragLeave}
-        onDrop={handleImageDrop}
+        onDragEnter={handleAttachmentDragEnter}
+        onDragOver={handleAttachmentDragOver}
+        onDragLeave={handleAttachmentDragLeave}
+        onDrop={handleAttachmentDrop}
       >
         {loading && (
           <ShineBorder
@@ -1547,7 +1419,7 @@ ${previewLines.join('\n')}
             shineColor={["#FF6B6B", "#4ECDC4", "#45B7D1", "#FFA07A"]}
           />
         )}
-        {isImageDragOver && (
+        {isAttachmentDragOver && (
           <div
             className={cn(
               "pointer-events-none absolute inset-0 z-20 flex items-center justify-center",
@@ -1560,8 +1432,8 @@ ${previewLines.join('\n')}
                 isMobile ? "mobile-dock-surface rounded-2xl" : "rounded-md bg-background shadow-sm"
               )}
             >
-              <ImageIcon className="size-4 text-primary" />
-              <span>{t('record.chat.input.imageAttachment.dropHint')}</span>
+              <Paperclip className="size-4 text-primary" />
+              <span>松开以添加文件或图片</span>
             </div>
           </div>
         )}
@@ -1573,7 +1445,6 @@ ${previewLines.join('\n')}
           browserPages={visibleBrowserPages}
           quoteData={activeQuote}
           canvasContext={canvasSelectionContext}
-          selectedSkills={selectedSkills}
           mentionedContexts={visibleMentionedContexts}
           lockedKeys={lockedKeys}
           onToggleLock={toggleContextLock}
@@ -1582,11 +1453,11 @@ ${previewLines.join('\n')}
           onRemoveBrowserPage={removeBrowserPage}
           onRemoveQuote={removeQuote}
           onRemoveCanvas={removeCanvasContext}
-          onRemoveSkill={removeSkill}
           onRemoveMentionedContext={removeMentionedContext}
         />
         <ImageAttachments images={attachedImages} onRemove={removeImage} />
         <PendingFileAttachments attachments={fileAttachments} onRemove={removeFileAttachment} />
+        {pendingAttachments > 0 && <p role="status" className="px-2 text-xs text-muted-foreground">正在添加附件…</p>}
         <div className="relative w-full flex items-start">
           <Textarea
             ref={textareaRef}
@@ -1604,6 +1475,9 @@ ${previewLines.join('\n')}
               ? approvalPlaceholder
               : loading ? pendingPlaceholder : defaultPlaceholder}
             onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'v' && !e.repeat) {
+                void pasteNativeFiles()
+              }
               const textarea = e.target as HTMLTextAreaElement
               const cursorPosition = textarea.selectionStart
               const isAtStart = cursorPosition === 0
@@ -1698,34 +1572,21 @@ ${previewLines.join('\n')}
               onSelectImages={isMobile ? handleSelectFromGallery : handleSelectLocalImages}
               onSelectFiles={handleSelectLocalFiles}
               onSelectFolders={handleSelectLocalFolders}
-              onSelectResources={() => openComposerMenu('resource')}
-              onSelectSkills={() => openComposerMenu('skill')}
+              onSelectResources={openResourceMenu}
             />
-            {!isMobile ? (
-              <ChatToolsPopover />
-            ) : (
-              <div className="flex overflow-x-auto scrollbar-hide md:overflow-visible gap-1">
-                <ChatToolsDrawer />
-              </div>
-            )}
+            <ModelSelect display="status" />
+            <PromptSelect display="status" />
           </div>
           <div className="flex shrink-0 items-center justify-end gap-2 pr-1">
-            <ContextUsageIndicator
-              currentUserInput={text}
-              additionalContext={contextUsageAdditionalContext}
-              imageCount={attachedImages.length}
-            />
-            <AgentPermissionModeSelect />
             <ChatSend
               inputValue={text}
-              preparingAttachments={pendingFolderAttachments > 0}
+              preparingAttachments={pendingAttachments > 0}
               onSent={handleSent}
               linkedResource={linkedResource}
               attachedImages={attachedImages}
               fileAttachments={fileAttachments}
               quoteData={activeQuote}
               canvasSelectionContext={canvasSelectionContext}
-              selectedSkillIds={selectedSkills.map(skill => skill.id)}
               mentionedFiles={[
                 ...visibleActiveTabContexts,
                 ...visibleMentionedContexts,
@@ -1805,14 +1666,7 @@ ${previewLines.join('\n')}
           }
           replaceComposerMenuToken()
         }}
-        onSkillSelect={skill => {
-          setSelectedSkills(current =>
-            current.some(selected => selected.id === skill.id)
-              ? current
-              : [...current, skill]
-          )
-          replaceComposerMenuToken()
-        }}
+
       />
     </footer>
   )

@@ -343,7 +343,8 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
             }
         }
         ID_QUIT => {
-            app.exit(0);
+            focus_main_window(app);
+            emit_to_main(app, "sixu-quit-requested", ());
         }
         _ => emit_tray_action(app, id),
     }

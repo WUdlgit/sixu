@@ -1,3 +1,6 @@
+import { articleSaveKey, useArticleSaveState } from './article-save-state'
+import { readWritingPosition, rememberWritingPosition, remapWritingPositions } from '@/lib/sixu/writing-position'
+import useSettingStore from './setting'
 import type { RemoteDirectoryEntry } from '@/lib/sync/directory-listing'
 import { getDirectoryFiles as getGithubFiles } from '@/lib/sync/github'
 import { getDirectoryFiles as getGiteeFiles } from '@/lib/sync/gitee'
@@ -79,6 +82,17 @@ const inFlightArticleSaves = new Map<string, Promise<void>>()
 let vectorCalculationTimer: ReturnType<typeof setTimeout> | null = null
 let pendingVectorCalculation: { path: string; content: string } | null = null
 let inFlightVectorCalculation: { path: string; promise: Promise<void> } | null = null
+
+function reportWritingProjectMoveFailure(recoverySaved: boolean, error?: unknown): void {
+  console.warn('File move completed; article context migration is pending', error)
+  void import('@/hooks/use-toast').then(({ toast }) => toast({
+    title: '文章关联待恢复',
+    description: recoverySaved
+      ? '文件已移动，文章目标、素材与讨论关联暂未更新。恢复记录已保存，重新打开文章时会自动重试。'
+      : '文件已移动，但文章关联的恢复记录也未能保存。原关联仍保留在旧路径；请先恢复本地存储，再重试关联迁移，或将文件改回原名。',
+    variant: 'destructive',
+  })).catch(notificationError => console.error('Unable to display article context recovery notice', notificationError))
+}
 let fileTabOpenRequestSequence = 0
 let fileActivationIntentSequence = 0
 const EDITOR_WORKSPACE_LAYOUT_STORE_KEY = 'editorWorkspaceLayout:main'
@@ -1152,6 +1166,8 @@ interface NoteState {
   setAiTerminateFn: (fn: (() => void) | null) => void
   saveCurrentArticle: (content: string, pathOverride?: string) => Promise<void>
   flushPendingArticleSave: (path: string) => Promise<void>
+  getPendingArticleContent: (path: string) => string | undefined
+  hasPendingArticleSaves: () => boolean
   flushPendingArticleSavesForPaths: (
     paths: string[],
     workspaceRoot?: string,
@@ -1576,25 +1592,29 @@ const useArticleStore = create<NoteState>((set, get) => ({
     if (!path) {
       return
     }
-    set(current => ({
-      editorViewStates: {
-        ...current.editorViewStates,
-        [path]: {
-          ...(current.editorViewStates[path] ?? {
-            selectionFrom: 0,
-            selectionTo: 0,
-            scrollTop: 0,
-          }),
-          ...state,
-        },
-      }
-    }))
+    const current = get().editorViewStates
+    const next = {
+      ...(get().getEditorViewState(path) ?? { selectionFrom: 0, selectionTo: 0, scrollTop: 0 }),
+      ...state,
+    }
+    if (state.selectionTo !== undefined && state.scrollTop !== undefined) {
+      rememberWritingPosition({
+        workspace: normalizeWorkspacePath(useSettingStore.getState().workspacePath),
+        path,
+        cursor: state.selectionTo,
+        scrollTop: state.scrollTop,
+      })
+    }
+    set({ editorViewStates: { ...current, [path]: next } })
   },
   getEditorViewState: (path) => {
     if (!path) {
       return null
     }
-    return get().editorViewStates[path] || null
+    const current = get().editorViewStates[path]
+    if (current) return current
+    const saved = readWritingPosition(normalizeWorkspacePath(useSettingStore.getState().workspacePath), path)
+    return saved ? { selectionFrom: saved.cursor, selectionTo: saved.cursor, scrollTop: saved.scrollTop } : null
   },
   removeEditorViewState: (path) => {
     if (!path) {
@@ -1648,6 +1668,8 @@ const useArticleStore = create<NoteState>((set, get) => ({
     }
     discardQueuedArticleSaves(deletedPath, workspaceRoot, false)
     discardPendingVectorCalculation(deletedPath, workspaceRoot, false)
+    remapWritingPositions(normalizeWorkspacePath(useSettingStore.getState().workspacePath), path =>
+      isDeletedFile(path) ? undefined : path)
 
     const currentState = get()
     const currentTabs = currentState.openTabs
@@ -1782,6 +1804,8 @@ const useArticleStore = create<NoteState>((set, get) => ({
     }
     discardQueuedArticleSaves(deletedFolderPath, workspaceRoot)
     discardPendingVectorCalculation(deletedFolderPath, workspaceRoot)
+    remapWritingPositions(normalizeWorkspacePath(useSettingStore.getState().workspacePath), path =>
+      isInDeletedFolder(path) ? undefined : path)
 
     const currentState = get()
     const currentTabs = currentState.openTabs
@@ -2241,6 +2265,24 @@ const useArticleStore = create<NoteState>((set, get) => ({
     return true
   },
   syncOpenTabsForPathChange: async (oldPath: string, newPath: string, autoSync = true) => {
+    // The filesystem move has already completed. Capture its workspace before
+    // awaiting metadata, and never publish an old workspace's tabs into a new one.
+    let movedWorkspaceRoot: string | undefined
+    try {
+      movedWorkspaceRoot = await getCurrentEditorWorkspaceRoot()
+      const { getWritingPathIdentity } = await import('@/lib/sixu/article-context-model')
+      const previous = getWritingPathIdentity(movedWorkspaceRoot, oldPath)
+      const next = getWritingPathIdentity(movedWorkspaceRoot, newPath)
+      if (previous && next) {
+        const { queueWritingProjectMove } = await import('@/db/writing-projects')
+        const result = await queueWritingProjectMove(previous, next, { folder: true })
+        if (!result.applied) reportWritingProjectMoveFailure(result.recoverySaved, result.error)
+      }
+    } catch (error) {
+      reportWritingProjectMoveFailure(false, error)
+    }
+    if (movedWorkspaceRoot && !workspaceRootsReferToSameLocation(movedWorkspaceRoot, await getCurrentEditorWorkspaceRoot())) return
+
     const mapMovedPath = (path: string) => {
       if (path === oldPath) {
         return newPath
@@ -2253,6 +2295,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
       return path
     }
 
+    remapWritingPositions(normalizeWorkspacePath(useSettingStore.getState().workspacePath), mapMovedPath)
     const queuedSavesToRebase: Array<{ path: string; content: string }> = []
     for (const [savePath, pendingSave] of pendingArticleSaves) {
       const nextSavePath = mapMovedPath(savePath)
@@ -2813,19 +2856,15 @@ const useArticleStore = create<NoteState>((set, get) => ({
     let children: DirTree[] = []
     
     // 检查目录是否存在
-    let dirExists = false
-    try {
-      if (workspace.isCustom) {
-        dirExists = await exists(fullFolderPath)
-      } else {
-        const dirRelative = await toWorkspaceRelativePath(fullFolderPath)
-        const pathOptions = await getFilePathOptions(dirRelative)
-        dirExists = await exists(pathOptions.path, { baseDir: pathOptions.baseDir })
-      }
-    } catch {
-      dirExists = false
+    let dirExists: boolean
+    if (workspace.isCustom) {
+      dirExists = await exists(fullFolderPath)
+    } else {
+      const dirRelative = await toWorkspaceRelativePath(fullFolderPath)
+      const pathOptions = await getFilePathOptions(dirRelative)
+      dirExists = await exists(pathOptions.path, { baseDir: pathOptions.baseDir })
     }
-    
+
     // 如果目录存在，加载本地文件
     if (dirExists) {
       try {
@@ -2860,8 +2899,9 @@ const useArticleStore = create<NoteState>((set, get) => ({
               childrenLoaded: file.isDirectory ? false : undefined
             })) as DirTree[]
         }
-      } catch {
-        // 读取失败，使用空数组
+      } catch (error) {
+        // 读取失败时保留原目录，不能将未读取成功的内容标记为空。
+        throw error
       }
     }
 
@@ -3093,6 +3133,10 @@ const useArticleStore = create<NoteState>((set, get) => ({
     }
   },
   newFile: async () => {
+    // Reveal even when an unfinished naming row already exists. The library
+    // intentionally filters that nameless row out of its article cards.
+    const { useSidebarStore } = await import('./sidebar')
+    useSidebarStore.getState().revealArticleCreation()
     // 检查现有树中是否已有空文件名的文件（正在编辑中）
     const cacheTree = cloneDeep(get().fileTree)
     const exists = cacheTree.find(item => item.name === '' && item.isFile)
@@ -3107,16 +3151,16 @@ const useArticleStore = create<NoteState>((set, get) => ({
       const folderPath = path.split('/').slice(0, -1).join('/')
       const currentFolder = getCurrentFolder(folderPath, cacheTree)
       
-      // 如果文件夹中已经有一个空名称的文件，不再创建新的
-      if (currentFolder?.children?.find(item => item.name === '' && item.isFile)) {
-        return
-      }
-      
       // 确保文件夹是展开状态
       const collapsibleList = get().collapsibleList
       if (!collapsibleList.includes(folderPath)) {
         collapsibleList.push(folderPath)
         set({ collapsibleList })
+      }
+
+      // Reopen the folder before reusing its unfinished naming row.
+      if (currentFolder?.children?.find(item => item.name === '' && item.isFile)) {
+        return
       }
       
       if (currentFolder) {
@@ -3131,10 +3175,13 @@ const useArticleStore = create<NoteState>((set, get) => ({
           sha: '',
           children: []
         }
-        currentFolder.children?.unshift(newFile)
+        currentFolder.children ??= []
+        currentFolder.children.unshift(newFile)
         set({ fileTree: cacheTree })
+        return
       }
-    } else {
+    }
+    {
       // 不存在 parent，直接在根目录下创建
       const newFile: DirTree = {
         name: '',
@@ -3242,6 +3289,8 @@ const useArticleStore = create<NoteState>((set, get) => ({
       return
     }
 
+    const initialIntent = fileActivationIntentSequence
+    const restoreSelection = !get().activeFilePath && !get().activeTabId
     const store = await getStore();
     const key = await getCollapsibleStoreKey()
     const scopedList = await store.get<string[]>(key)
@@ -3269,6 +3318,8 @@ const useArticleStore = create<NoteState>((set, get) => ({
       collapsibleListInitialized: true
     })
 
+    if (!restoreSelection || initialIntent !== fileActivationIntentSequence || get().activeFilePath || get().activeTabId) return
+
     if (storedActiveFilePath && isVirtualOpenTabPath(storedActiveFilePath)) {
       await persistEditorState({
         activeFilePath: '',
@@ -3279,7 +3330,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
       await store.set(key, collapsibleList)
     }
 
-    if (activeFilePath) {
+    if (activeFilePath && initialIntent === fileActivationIntentSequence && !get().activeFilePath && !get().activeTabId) {
       const currentState = get()
 
       const activeEntry = getCurrentFolder(activeFilePath, currentState.fileTree)
@@ -3742,6 +3793,9 @@ const useArticleStore = create<NoteState>((set, get) => ({
       throw new Error('Binary files cannot be saved through the article text editor')
     }
     const justPulled = get().justPulledFile
+    const saveKey = articleSaveKey(useSettingStore.getState().workspacePath, path)
+    const saveRevision = path ? useArticleSaveState.getState().queue(saveKey) : 0
+    const rootPromise = getCurrentEditorWorkspaceRoot().catch(() => null)
 
     if (path && content !== undefined && content !== null) {
       // 如果是从远程刚拉取的文件，不触发推送（避免 SHA 不匹配错误）
@@ -3756,6 +3810,9 @@ const useArticleStore = create<NoteState>((set, get) => ({
         const savePromise = (async () => {
           if (previousSave) await previousSave
           if (isFileDeletionPending(path)) return
+          const root = await rootPromise
+          if (!root || !workspaceRootsReferToSameLocation(root, await getCurrentEditorWorkspaceRoot())) throw new Error('Workspace changed before save')
+          useArticleSaveState.getState().update(saveKey, saveRevision, { phase: 'saving' })
           // 只保存本地文件，不触发同步推送
           const pathOptions = await getFilePathOptions(path)
           if (await writeSelfHostedWorkspaceText(path, content)) {
@@ -3765,13 +3822,27 @@ const useArticleStore = create<NoteState>((set, get) => ({
           } else {
             await writeTextFile(pathOptions.path, content, { baseDir: pathOptions.baseDir })
           }
-          if (get().activeFilePath === path) {
+          useArticleSaveState.getState().update(saveKey, saveRevision, { phase: 'saved', savedAt: Date.now() })
+          if (get().activeFilePath === path && useArticleSaveState.getState().entries[saveKey]?.revision === saveRevision) {
             set({ currentArticle: content })
           }
         })()
         inFlightArticleSaves.set(path, savePromise)
         try {
           await savePromise
+        } catch (error) {
+          if (useArticleSaveState.getState().entries[saveKey]?.revision === saveRevision && !pendingArticleSaves.has(path)) {
+            const retry: PendingArticleSave = { content, timer: null, commit: async () => {
+              if (pendingArticleSaves.get(path) !== retry) return
+              const root = await rootPromise
+              if (!root || !workspaceRootsReferToSameLocation(root, await getCurrentEditorWorkspaceRoot())) throw new Error('Workspace changed before retry')
+              pendingArticleSaves.delete(path)
+              await get().saveCurrentArticle(content, path)
+            } }
+            pendingArticleSaves.set(path, retry)
+          }
+          useArticleSaveState.getState().update(saveKey, saveRevision, { phase: 'error' })
+          throw error
         } finally {
           if (inFlightArticleSaves.get(path) === savePromise) {
             inFlightArticleSaves.delete(path)
@@ -3808,6 +3879,10 @@ const useArticleStore = create<NoteState>((set, get) => ({
           if (previousSave) await previousSave
           if (isFileDeletionPending(path)) return
 
+          const saveRoot = await rootPromise
+          if (!saveRoot || !workspaceRootsReferToSameLocation(saveRoot, await getCurrentEditorWorkspaceRoot())) throw new Error('Workspace changed before save')
+          useArticleSaveState.getState().update(saveKey, saveRevision, { phase: 'saving' })
+          let historyWarning = ''
           // 执行实际保存操作
           const savePath = path
           const saveContent = pendingSave.content
@@ -3819,6 +3894,15 @@ const useArticleStore = create<NoteState>((set, get) => ({
           } else {
             isLocale = await exists(pathOptions.path, { baseDir: pathOptions.baseDir })
           }
+          if (isLocale && /\.(md|markdown)$/i.test(savePath)) {
+            try {
+              const before = await readTextFile(pathOptions.path, pathOptions.baseDir ? { baseDir: pathOptions.baseDir } : undefined)
+              const { recordArticleRevision } = await import('@/db/article-revisions')
+              const clearing = Boolean(before.trim() && !saveContent.trim())
+              await recordArticleRevision(saveRoot, savePath, before, clearing ? '清空前' : '修改前', clearing)
+            } catch { historyWarning = '本地版本记录失败，正文仍会保存。' }
+          }
+          if (!workspaceRootsReferToSameLocation(saveRoot, await getCurrentEditorWorkspaceRoot())) throw new Error('Workspace changed before write')
           const wroteSelfHosted = await writeSelfHostedWorkspaceText(savePath, saveContent)
           if (!wroteSelfHosted) {
             // Ensure the fallback path exists before a regular filesystem write.
@@ -3850,6 +3934,11 @@ const useArticleStore = create<NoteState>((set, get) => ({
               await writeTextFile(pathOptions.path, saveContent, { baseDir: pathOptions.baseDir })
             }
           }
+          try {
+            const { recordArticleRevision } = await import('@/db/article-revisions')
+            await recordArticleRevision(saveRoot, savePath, saveContent)
+          } catch { historyWarning = '正文已保存，本地版本记录失败。' }
+          useArticleSaveState.getState().update(saveKey, saveRevision, { phase: 'saved', savedAt: Date.now(), warning: historyWarning })
           get().markFileDirty(savePath)
 
           // 更新缓存树
@@ -3905,7 +3994,7 @@ const useArticleStore = create<NoteState>((set, get) => ({
 
           // currentArticle 只属于当前活动文件；后台完成的旧标签页保存
           // 不能覆盖已经切换后的共享正文。
-          if (get().activeFilePath === savePath) {
+          if (get().activeFilePath === savePath && useArticleSaveState.getState().entries[saveKey]?.revision === saveRevision && !pendingArticleSaves.has(savePath)) {
             set({ currentArticle: saveContent })
           }
 
@@ -3932,6 +4021,12 @@ const useArticleStore = create<NoteState>((set, get) => ({
         inFlightArticleSaves.set(path, commitPromise)
         try {
           await commitPromise
+        } catch (error) {
+          // Keep the exact failed revision available for retry; a newer queued
+          // edit takes precedence and must never be replaced by this older one.
+          if (useArticleSaveState.getState().entries[saveKey]?.revision === saveRevision && !pendingArticleSaves.has(path)) pendingArticleSaves.set(path, pendingSave)
+          useArticleSaveState.getState().update(saveKey, saveRevision, { phase: 'error' })
+          throw error
         } finally {
           if (inFlightArticleSaves.get(path) === commitPromise) {
             inFlightArticleSaves.delete(path)
@@ -3967,6 +4062,9 @@ const useArticleStore = create<NoteState>((set, get) => ({
       return
     }
   },
+
+  getPendingArticleContent: path => pendingArticleSaves.get(path)?.content,
+  hasPendingArticleSaves: () => pendingArticleSaves.size > 0 || inFlightArticleSaves.size > 0,
 
   flushPendingArticleSavesForPaths: async (paths: string[], workspaceRoot?: string) => {
     while (true) {

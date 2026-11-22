@@ -1924,7 +1924,7 @@ function CanvasEditorInner({ canvasId, mobile = false, isActive = true }: Canvas
     try {
       const bytes = await renderCanvasImage(format, pixelRatio)
       const projectTitle = projects.find(project => project.id === canvasId)?.title || t('untitled')
-      const safeTitle = projectTitle.replace(/[\\/:*?"<>|]/g, '-').trim() || 'NoteGen-Canvas'
+      const safeTitle = projectTitle.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Sixu-Canvas'
       const extension = format
 
       const path = await save({
@@ -1994,10 +1994,10 @@ function CanvasEditorInner({ canvasId, mobile = false, isActive = true }: Canvas
     try {
       const project = projects.find(item => item.id === canvasId)
       const title = project?.title || t('untitled')
-      const safeTitle = title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'NoteGen-Canvas'
+      const safeTitle = title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Sixu-Canvas'
       const path = await save({
         defaultPath: `${safeTitle}.${format === 'canvas' ? 'canvas.json' : 'mmd'}`,
-        filters: [{ name: format === 'canvas' ? 'NoteGen Canvas' : 'Mermaid', extensions: format === 'canvas' ? ['json'] : ['mmd'] }],
+        filters: [{ name: format === 'canvas' ? 'Sixu Canvas' : 'Mermaid', extensions: format === 'canvas' ? ['json'] : ['mmd'] }],
       })
       if (!path) return
       const currentDocument = getCurrentDocument()

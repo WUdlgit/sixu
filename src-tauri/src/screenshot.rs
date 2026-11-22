@@ -90,7 +90,7 @@ pub fn screenshot(app: AppHandle) -> Result<Vec<ScreenshotImage>, String> {
             "Notification Center",
             "",
             "Desktop",
-            "NoteGen",
+            "Sixu",
         ];
 
         if system_titles.contains(&title.as_str()) || title.len() < 2 || width < 150 || height < 150 {
@@ -322,7 +322,7 @@ fn check_capture_permission() -> Result<(), ScreenshotError> {
             if request() { return Ok(()); }
         }
     }
-    Err(ScreenshotError::new("permission-denied", "Allow NoteGen in System Settings > Privacy & Security > Screen & System Audio Recording, then restart NoteGen if macOS requests it"))
+    Err(ScreenshotError::new("permission-denied", "Allow Sixu in System Settings > Privacy & Security > Screen & System Audio Recording, then restart Sixu if macOS requests it"))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -650,7 +650,7 @@ pub async fn start_desktop_screenshot(app: AppHandle) -> Result<String, Screensh
                 for screen in &screens {
                     let label = format!("{OVERLAY_PREFIX}{}", screen.context.monitor_id);
                     let window = tauri::window::WindowBuilder::new(&window_app, &label)
-                        .title("NoteGen Screenshot").decorations(false).resizable(false).maximizable(false).minimizable(false)
+                        .title("Sixu Screenshot").decorations(false).resizable(false).maximizable(false).minimizable(false)
                         .always_on_top(true).skip_taskbar(true).visible_on_all_workspaces(true).shadow(false)
                         .focused(false).visible(false)
                         .build().map_err(|error| ScreenshotError::new("window-failed", error))?;
@@ -676,7 +676,7 @@ pub async fn start_desktop_screenshot(app: AppHandle) -> Result<String, Screensh
                 let url = format!("screenshot?sessionId={window_id}&monitorId={}", screen.context.monitor_id);
                 #[cfg(not(target_os = "macos"))]
                 let builder = WebviewWindowBuilder::new(&window_app, &label, WebviewUrl::App(url.into()))
-                    .title("NoteGen Screenshot").decorations(false).resizable(false).maximizable(false).minimizable(false)
+                    .title("Sixu Screenshot").decorations(false).resizable(false).maximizable(false).minimizable(false)
                     .always_on_top(true).skip_taskbar(true).visible_on_all_workspaces(true).shadow(false)
                     .focused(false).visible(false).disable_drag_drop_handler();
                 #[cfg(not(target_os = "macos"))]
@@ -987,14 +987,14 @@ async fn create_pinned_screenshot(window: &WebviewWindow, png_base64: String, ma
             let url = format!("screenshot-pin?pinId={id}");
             #[cfg(not(target_os = "macos"))]
             let builder = WebviewWindowBuilder::new(&window_app, &build_label, WebviewUrl::App(url.into()))
-                .title("NoteGen Pinned Screenshot").decorations(false).resizable(true).maximizable(false).minimizable(false)
+                .title("Sixu Pinned Screenshot").decorations(false).resizable(true).maximizable(false).minimizable(false)
                 .always_on_top(true).skip_taskbar(true).visible_on_all_workspaces(true).shadow(true)
                 .min_inner_size(min_width / scale, min_height / scale)
                 .inner_size(f64::from(size.width) / scale, f64::from(size.height) / scale)
                 .focused(false).visible(false).disable_drag_drop_handler();
             #[cfg(target_os = "macos")]
             let builder = tauri::window::WindowBuilder::new(&window_app, &build_label)
-                .title("NoteGen Pinned Screenshot").decorations(false).resizable(true).maximizable(false).minimizable(false)
+                .title("Sixu Pinned Screenshot").decorations(false).resizable(true).maximizable(false).minimizable(false)
                 .always_on_top(true).skip_taskbar(true).visible_on_all_workspaces(true).shadow(true)
                 .min_inner_size(min_width / scale, min_height / scale)
                 .inner_size(f64::from(size.width) / scale, f64::from(size.height) / scale)

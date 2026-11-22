@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from 'react'
-import { AtSign, File, Folder, Image, Plus, Sparkles } from 'lucide-react'
+import { AtSign, File, Folder, Image, Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -30,7 +30,6 @@ interface AttachmentAddMenuProps {
   onSelectFiles: () => void
   onSelectFolders: () => void
   onSelectResources: () => void
-  onSelectSkills: () => void
 }
 
 const ACTION_GROUPS = [
@@ -41,7 +40,6 @@ const ACTION_GROUPS = [
   ] },
   { id: 'context', actions: [
     { id: 'resource', icon: AtSign, shortcut: '@' },
-    { id: 'skill', icon: Sparkles, shortcut: '/' },
   ] },
 ] as const
 
@@ -54,7 +52,6 @@ export function AttachmentAddMenu({
   onSelectFiles,
   onSelectFolders,
   onSelectResources,
-  onSelectSkills,
 }: AttachmentAddMenuProps) {
   const [open, setOpen] = useState(false)
   const pendingActionRef = useRef<(() => void) | null>(null)
@@ -66,10 +63,9 @@ export function AttachmentAddMenu({
       file: onSelectFiles,
       folder: onSelectFolders,
       resource: onSelectResources,
-      skill: onSelectSkills,
     }
     setOpen(false)
-    if (id === 'resource' || id === 'skill') {
+    if (id === 'resource') {
       pendingActionRef.current = actions[id]
     } else {
       // 文件选择继续在用户点击时触发，保留浏览器所需的用户手势。

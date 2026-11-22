@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import baseConfig from '../config'
 import { useLocale, useMessages, useTranslations } from 'next-intl'
-import { Box, Search } from 'lucide-react'
+import { Box, Search, ChevronDown, ChevronUp } from 'lucide-react'
 import useUpdateStore from '@/stores/update'
 import { Badge } from '@/components/ui/badge'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -18,7 +18,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { usePluginStore } from '@/stores/plugins'
 import { usePluginLocalization } from '@/lib/plugins/localization'
 import { getInstalledPluginText, resolvePluginText } from '../plugins/plugin-display'
-import type { PluginSettingSection } from '@/stores/settings-dialog'
+import { useSettingsDialogStore, type PluginSettingSection } from '@/stores/settings-dialog'
+import { isAdvancedSettingSection } from '@/lib/sixu/settings-navigation'
+import { Button } from '@/components/ui/button'
 
 function collectSearchTerms(value: unknown): string[] {
   if (typeof value === 'string') return [value]
@@ -37,6 +39,12 @@ export function SettingTab() {
   const { hasUpdate } = useUpdateStore()
   const [query, setQuery] = useState('')
   const [hasScrolledDown, setHasScrolledDown] = useState(false)
+  const activeSection = useSettingsDialogStore(state => state.activeSection)
+  const setActiveSection = useSettingsDialogStore(state => state.setActiveSection)
+  const [showAdvanced, setShowAdvanced] = useState(() => isAdvancedSettingSection(activeSection))
+  useEffect(() => {
+    if (isAdvancedSettingSection(activeSection)) setShowAdvanced(true)
+  }, [activeSection])
   
   // Add translations to the config
   const config = useMemo(() => {
@@ -73,7 +81,12 @@ export function SettingTab() {
 
   const filteredConfig = useMemo(() => {
     const searchText = query.trim().toLocaleLowerCase()
-    if (!searchText) return config
+    if (!searchText) {
+      if (showAdvanced) return config
+      // Keep only groups that still have visible sections after filtering.
+      return config.filter(item => 'group' in item || !isAdvancedSettingSection(item.anchor))
+        .filter((item, index, items) => !('group' in item) || (index + 1 < items.length && !('group' in items[index + 1])))
+    }
 
     const matches: typeof config = []
     let index = 0
@@ -118,7 +131,7 @@ export function SettingTab() {
     }
 
     return matches
-  }, [config, query])
+  }, [config, query, showAdvanced])
 
   return (
     <div className="relative flex h-full min-h-0 w-56 shrink-0 flex-col border-r bg-sidebar pt-4">
@@ -180,6 +193,12 @@ export function SettingTab() {
           })}
         </TabsList>
       )}
+      <div className="shrink-0 border-t bg-sidebar p-3 z-10">
+        <Button variant="ghost" className="w-full justify-start text-muted-foreground" aria-expanded={showAdvanced} onClick={() => {
+          if (showAdvanced && isAdvancedSettingSection(activeSection)) setActiveSection('general')
+          setShowAdvanced(value => !value)
+        }}>{showAdvanced ? <ChevronUp /> : <ChevronDown />}{showAdvanced ? '收起高级设置' : '高级设置'}</Button>
+      </div>
       {hasScrolledDown ? (
         <div
           className="pointer-events-none absolute inset-x-0 top-12 z-10 h-10 bg-gradient-to-b from-sidebar via-sidebar/70 to-transparent"

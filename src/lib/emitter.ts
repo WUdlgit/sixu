@@ -1,6 +1,5 @@
 import mitt from 'mitt'
 import type { Editor } from '@tiptap/core'
-import type { OnboardingStepId } from '@/app/core/main/editor/onboarding-state'
 import type { CanvasDocument } from '@/types/canvas'
 
 // 定义事件类型
@@ -51,8 +50,6 @@ interface Events {
   'toolbar-reset-selected-text': unknown;
   'quickRecordText': unknown;
   'quickRecordTextHandler': { prefillText?: string } | undefined;
-  'onboarding-record-prefill-changed': { prefillText?: string } | undefined;
-  'onboarding-step-complete': { step: OnboardingStepId; filePath?: string };
   'openWindow': unknown;
   'immediate-pull-needed': { type: string; path: string; hash: string; filePath: string } | { type: string; filePath: string } | { filePath: string; isRemoteFile: boolean };
   'getSettingModelList': unknown;
@@ -75,7 +72,7 @@ interface Events {
   'toolbar-shortcut-scan': unknown;
   'desktop-screenshot-trigger': unknown;
   'toolbar-shortcut-text': unknown;
-  'toolbar-shortcut-link': unknown;
+  'toolbar-shortcut-link': { prefillUrl: string } | undefined;
   'latest-commit-info': {
     sha: string;
     message: string;
@@ -126,6 +123,7 @@ interface Events {
   'record-assets-downloaded': { paths: string[] };
   'quick-prompt-insert': string;
   'sixu-writing-prompt': string;
+  'sixu-resume-excerpt': { projectId: string; excerptId: string; role: 'supporting' | 'opposing' };
   'quick-prompt-send': string;
   'conversation-compaction-status': {
     conversationId: number;
@@ -146,6 +144,7 @@ interface Events {
     }>;
   };
   'start-ai-streaming': {
+    editor?: Editor;
     originalText: string;
     originalPreserved?: boolean;
     type: string;
@@ -153,14 +152,20 @@ interface Events {
     controller?: AbortController;
   };
   'update-ai-streaming-content': {
+    editor?: Editor;
     suggestedText: string;
     position: { top: number; left: number; right: number; bottom: number };
   };
   'update-ai-thinking-content': {
+    editor?: Editor;
     thinkingText: string;
     position: { top: number; left: number; right: number; bottom: number };
   };
   'ai-streaming-complete': {
+    editor?: Editor;
+    originalPreserved?: boolean;
+    apply?: () => boolean;
+    discard?: () => void;
     originalText: string;
     suggestedText: string;
     type: string;
@@ -179,6 +184,9 @@ interface Events {
   'accept-ai-suggestion': void;
   'reject-ai-suggestion': void;
   // Agent 编辑器工具事件 - 内联定义避免重复
+  'sixu-open-reference': { path: string; workspace: string; mark: import('@/db/marks').Mark; findQuote?: string; offset?: number; accept: () => void };
+  'sixu-chapters-changed': string;
+  'sixu-capture-insertion': { filePath: string; heading?: boolean; resolve: (insert: (text: string) => boolean) => void };
   'editor-get-selection': { resolve: (data: { text: string; from: number; to: number; html?: string; startLine?: number; endLine?: number }) => void };
   'editor-get-content': { resolve: (data: { markdown: string; text: string; wordCount: number; charCount: number; totalLines?: number; numberedLines?: string; version: number; selection?: { text: string; from: number; to: number; startLine: number; endLine: number } }) => void };
   'editor-insert': { filePath: string; content: string; position?: number; replaceSelection?: boolean; expectedVersion?: number; expectedSelection?: string; expectedSelectionToken?: string; resolve: (result: { success: boolean; insertedLength: number; newCursorPosition?: number; versionMismatch?: boolean }) => void };

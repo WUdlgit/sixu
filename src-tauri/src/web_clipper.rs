@@ -132,7 +132,7 @@ impl WebClipperState {
             .lock()
             .map_err(|_| ApiError::internal("Web clipper state is unavailable"))?
             .clone()
-            .ok_or_else(|| ApiError::unavailable("NoteGen is starting"))
+            .ok_or_else(|| ApiError::unavailable("Sixu is starting"))
     }
 
     fn persist_connections(&self) -> Result<(), String> {
@@ -141,7 +141,7 @@ impl WebClipperState {
             .lock()
             .map_err(|_| "Web clipper state is unavailable".to_string())?
             .clone()
-            .ok_or_else(|| "NoteGen is starting".to_string())?;
+            .ok_or_else(|| "Sixu is starting".to_string())?;
         let connections = self
             .connections
             .lock()
@@ -158,7 +158,7 @@ impl WebClipperState {
             .lock()
             .map_err(|_| "Web clipper state is unavailable".to_string())?
             .clone()
-            .ok_or_else(|| "NoteGen is starting".to_string())?;
+            .ok_or_else(|| "Sixu is starting".to_string())?;
         let store = app.store(STORE_PATH).map_err(|error| error.to_string())?;
         store.set(
             STORE_ENABLED_KEY,
@@ -353,7 +353,7 @@ fn bearer_token(headers: &HeaderMap) -> Result<&str, ApiError> {
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| ApiError::unauthorized("Pair NoteGen before saving clips"))
+        .ok_or_else(|| ApiError::unauthorized("Pair Sixu before saving clips"))
 }
 
 fn validate_protocol(headers: &HeaderMap) -> Result<(), ApiError> {
@@ -364,7 +364,7 @@ fn validate_protocol(headers: &HeaderMap) -> Result<(), ApiError> {
     if version != Some(PROTOCOL_VERSION) {
         return Err(ApiError::bad_request(
             "protocol-mismatch",
-            format!("NoteGen web clipper protocol {PROTOCOL_VERSION} is required"),
+            format!("Sixu web clipper protocol {PROTOCOL_VERSION} is required"),
         ));
     }
     Ok(())
@@ -752,7 +752,7 @@ async fn request_frontend(
     payload: Value,
 ) -> Result<Value, ApiError> {
     if !state.ready.load(Ordering::Relaxed) {
-        return Err(ApiError::unavailable("NoteGen is still initializing"));
+        return Err(ApiError::unavailable("Sixu is still initializing"));
     }
     let request_id = Uuid::new_v4().to_string();
     let (sender, receiver) = oneshot::channel();
@@ -781,7 +781,7 @@ async fn request_frontend(
                 .lock()
                 .map_err(|_| ApiError::internal("Bridge state is unavailable"))?
                 .remove(&request_id);
-            Err(ApiError::unavailable("NoteGen did not respond in time"))
+            Err(ApiError::unavailable("Sixu did not respond in time"))
         }
     }
 }

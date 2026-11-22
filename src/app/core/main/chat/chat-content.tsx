@@ -1,4 +1,5 @@
 import React from 'react'
+import { useWritingWorkspace } from '@/stores/writing-workspace'
 import useChatStore from '@/stores/chat'
 import useTagStore from '@/stores/tag'
 import { BotMessageSquare, ChevronDown, X, Loader2, QuoteIcon } from 'lucide-react'
@@ -18,9 +19,10 @@ import { useTranslations } from 'next-intl'
 import ChatThinking from './chat-thinking'
 import { Separator } from '@/components/ui/separator'
 import { Button } from '@/components/ui/button'
-import { McpToolCallCard } from './mcp-tool-call'
-import { AgentExecutionStatus } from './agent-execution-status'
-import { AgentPanelWithRag } from './agent-panel-with-rag'
+import { AgentApprovalPanel, WritingEditConfirmation } from './agent-approval-panel'
+import { AgentQuestionPanel } from './agent-question-panel'
+import { confirmPendingAgentAction, cancelPendingAgentAction } from './agent-approval-actions'
+import { ReadingSources } from './agent-panel-with-rag'
 import { ChatImages } from "./chat-images"
 import {
   buildChatImageContext,
@@ -36,6 +38,7 @@ import emitter from '@/lib/emitter'
 import {
   MessageScroller,
   MessageScrollerButton,
+  useMessageScroller,
   MessageScrollerContent,
   MessageScrollerItem,
   MessageScrollerProvider,
@@ -58,8 +61,23 @@ interface DisplayedConversationCompaction {
   summary: string
 }
 
+function ResumeMessageJump({ conversationId }: { conversationId: number | null | undefined }) {
+  const target = useWritingWorkspace(state => state.messageJump)
+  const { scrollToMessage } = useMessageScroller()
+  useEffect(() => {
+    if (!target || target.conversationId !== conversationId) return
+    const frame = requestAnimationFrame(() => {
+      if (useWritingWorkspace.getState().messageJump !== target) return
+      scrollToMessage(String(target.messageId), { align: 'start', behavior: 'instant' })
+      useWritingWorkspace.setState({ messageJump: null })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [conversationId, target, scrollToMessage])
+  return null
+}
+
 const ChatContent = React.memo(function ChatContent() {
-  const { chats, init, agentState, loading, currentConversationId } = useChatStore()
+  const { chats, init, agentState, loading, currentConversationId, isTemporaryConversation } = useChatStore()
   const { currentTagId } = useTagStore()
   const t = useTranslations()
   const [compactionRunning, setCompactionRunning] = useState(false)
@@ -179,7 +197,7 @@ const ChatContent = React.memo(function ChatContent() {
   }, [loading, compactionRunning, agentState.isRunning, chats])
 
   return (
-    <MessageScrollerProvider autoScroll defaultScrollPosition="last-anchor" scrollPreviousItemPeek={80} scrollMargin={16}>
+    <MessageScrollerProvider key={currentConversationId ?? (isTemporaryConversation ? 'temporary' : 'new')} autoScroll defaultScrollPosition="last-anchor" scrollPreviousItemPeek={80} scrollMargin={16}>
       <MessageScroller className="flex-1">
         <MessageScrollerViewport id="chats-wrapper" className="overflow-x-hidden p-4">
           <MessageScrollerContent
@@ -263,6 +281,7 @@ const ChatContent = React.memo(function ChatContent() {
             )}
           </MessageScrollerContent>
         </MessageScrollerViewport>
+        <ResumeMessageJump conversationId={currentConversationId} />
         <MessageScrollerButton />
       </MessageScroller>
     </MessageScrollerProvider>
@@ -325,7 +344,7 @@ const MessageWrapper = React.memo(function MessageWrapper({ chat, children }: { 
         setShowActions(previous => !previous)
       }}>
       <div className='text-sm leading-6 flex-1 word-break min-w-0 overflow-hidden [&_[data-slot=card]]:ring-inset'>
-        {children}
+        <div data-sixu-answer-body>{children}</div>
         <PluginChatMessageActions conversationId={chat.conversationId} messageId={chat.id} role={chat.role} messageType={chat.type} />
       </div>
     </div>
@@ -335,7 +354,7 @@ MessageWrapper.displayName = 'MessageWrapper'
 
 const Message = React.memo(function Message({ chat }: { chat: Chat }) {
   const t = useTranslations()
-  const { chats, deleteChat, getMcpToolCallsByChatId, loading, agentState, saveChat } = useChatStore()
+  const { chats, deleteChat, loading, agentState, saveChat } = useChatStore()
   const content = chat.content
   const isActiveAgentMessage = chat.role === 'system' && agentState.activeChatId === chat.id
   const latestChatId = chats[chats.length - 1]?.id
@@ -347,15 +366,10 @@ const Message = React.memo(function Message({ chat }: { chat: Chat }) {
   const liveAgentContent = isActiveAgentMessage && agentState.isFinalAnswerMode
     ? agentState.finalAnswerContent
     : undefined
-  const hasLiveAgentTrace = Boolean(
-    agentState.completedSteps?.length ||
-    agentState.traceEvents?.some((event) => event.type !== 'final') ||
-    agentState.pendingConfirmation
-  )
-  const isLiveAgentVisible = isActiveAgentMessage && (agentState.isRunning || agentState.isFinalAnswerMode || hasLiveAgentTrace)
-  // Streaming agent text belongs to its model item in the timeline. Only the
-  // completed reply (or a structured response preview) belongs below it.
-  const isStreamingAgentTimeline = isLiveAgentVisible && agentState.isRunning
+  const live = isActiveAgentMessage && agentState.isRunning
+  const approval = live ? agentState.pendingConfirmation : undefined
+  const Confirmation = approval?.originalContent !== undefined && approval.modifiedContent !== undefined
+    ? WritingEditConfirmation : AgentApprovalPanel
   const artifacts = useMemo(() => getAgentArtifactPaths(
     chat.agentHistory,
     isActiveAgentMessage ? agentState.toolCalls : undefined,
@@ -399,9 +413,6 @@ const Message = React.memo(function Message({ chat }: { chat: Chat }) {
       return []
     }
   }, [chat.ragSourceDetails])
-
-  // 获取该消息关联的 MCP 工具调用
-  const mcpToolCalls = useMemo(() => getMcpToolCallsByChatId(chat.id), [chat.id, getMcpToolCallsByChatId])
 
   // 解析图片数组
   const images = useMemo(() => {
@@ -569,12 +580,10 @@ const Message = React.memo(function Message({ chat }: { chat: Chat }) {
       const hasContent = chat.role === 'system' && (
         !!content ||
         !!chat.thinking ||
-        (chat.agentHistory && chat.agentHistory.length > 0) ||
         ragSources.length > 0 ||
         ragSourceDetails.length > 0 ||
-        mcpToolCalls.length > 0 ||
         Boolean(chat.uiBlocks && chat.uiBlocks.trim() !== '[]') ||
-        isLiveAgentVisible
+        live
       )
 
       // 用户消息或有内容的 AI 消息才渲染
@@ -586,42 +595,21 @@ const Message = React.memo(function Message({ chat }: { chat: Chat }) {
         {chat.role === 'system' ? (
           // AI 消息：所有内容放在一个容器中
           <div className="w-full space-y-2">
-            {/* 合并的 RAG 和 Agent 面板 - 只在有 agentHistory 时显示（历史模式） */}
-            {/* 实时执行时，RAG 和 Agent 步骤在 AgentExecutionStatusWrapper 中统一显示 */}
-            {chat.agentHistory && !isLiveAgentVisible && (
-              <AgentPanelWithRag
-                chat={chat}
-                ragSources={ragSources}
-                ragSourceDetails={ragSourceDetails}
-                agentHistoryJson={chat.agentHistory}
-              />
-            )}
-
-            {isLiveAgentVisible && (
-              <div className="space-y-2">
-                {(agentState.isRunning || hasLiveAgentTrace) && (
-                  <AgentExecutionStatus chat={chat} />
-                )}
-              </div>
-            )}
-
-            {/* MCP 工具调用展示 */}
-            {mcpToolCalls.length > 0 && (
-              <div className="space-y-4">
-                {mcpToolCalls.map(toolCall => (
-                  <McpToolCallCard key={toolCall.id} toolCall={toolCall} />
-                ))}
-              </div>
-            )}
-
+            <ReadingSources
+              ragSources={live ? agentState.ragSources ?? ragSources : ragSources}
+              ragSourceDetails={live ? agentState.ragSourceDetails ?? ragSourceDetails : ragSourceDetails} />
+            {approval && <Confirmation pendingConfirmation={approval}
+              onConfirm={scope => confirmPendingAgentAction(scope, approval.id)}
+              onCancel={() => cancelPendingAgentAction(approval.id)} />}
+            {live && agentState.pendingQuestion && <AgentQuestionPanel chatId={chat.id} />}
             <ChatThinking chat={chat} />
-            <ChatResponse
+            <div data-sixu-response-text data-answer-id={chat.id} data-conversation-id={chat.conversationId}><ChatResponse
               chat={chat}
-              text={isStreamingAgentTimeline ? '' : liveAgentContent ?? content ?? ''}
-              streaming={isGeneratingMessage && !isStreamingAgentTimeline}
+              text={liveAgentContent ?? content ?? ''}
+              streaming={isGeneratingMessage}
               artifacts={artifacts}
-            />
-            {!chat.agentHistory && !isLiveAgentVisible && <ChatUiMessages chat={chat} />}
+            /></div>
+            <ChatUiMessages chat={chat} />
             {!isGeneratingMessage && (
               <MessageControl chat={chat}>
                 <MarkText chat={chat} />

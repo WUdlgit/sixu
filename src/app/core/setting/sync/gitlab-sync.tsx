@@ -34,7 +34,7 @@ export function GitlabSync() {
   }
 
   function getTokenCreateUrl() {
-    const query = '?name=NoteGen&description=NoteGen+sync&scopes=api'
+    const query = '?name=Sixu&description=Sixu+sync&scopes=api'
     if (gitlabInstanceType === GitlabInstanceType.SELF_HOSTED) {
       const baseUrl = gitlabCustomUrl.replace(/\/+$/, '')
       return baseUrl ? `${baseUrl}/-/user_settings/personal_access_tokens${query}` : '#'

@@ -31,7 +31,7 @@ export function isManagedPersonalAssetPath(path: string) {
     && !/[\\:\u0000]/.test(path) && path.split('/').every(segment => segment !== '' && segment !== '.' && segment !== '..')
 }
 
-/** Only files managed by NoteGen are transferable; external file attachments
+/** Only files managed by Sixu are transferable; external file attachments
  * retain their existing metadata-only behavior. */
 export function personalAssetPaths(payload: Record<string, unknown>): string[] {
   const value = record(payload.value)

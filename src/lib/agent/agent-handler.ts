@@ -103,9 +103,6 @@ export class AgentHandler {
       this.runtime.steer(payload)
     }
 
-    await this.config.resourceAdapter.initializeMcp()
-    const selectedMcpServerIds = this.config.resourceAdapter.getSelectedMcpServerIds()
-    const skillsInfo = await this.config.resourceAdapter.getSkillsInfo(this.config.selectedSkills || [])
     const currentEditorState = await this.config.resourceAdapter.getCurrentEditorState(
       this.config.activeFilePath
     )
@@ -138,9 +135,7 @@ export class AgentHandler {
         activeCanvasId: this.config.activeCanvasId,
         currentEditorState,
         currentQuote: this.config.currentQuote,
-        availableSkills: skillsInfo,
         selectedSkills: this.config.selectedSkills,
-        selectedMcpServerIds,
         attachments: this.config.attachments,
         imageAttachments: this.config.imageAttachments,
         permissionMode: this.config.permissionMode,
@@ -353,9 +348,7 @@ export class AgentHandler {
       currentAction: `${toolCall.toolName}(${JSON.stringify(toolCall.params)})`,
     })
 
-    if (toolCall.toolName === 'skill_load' && toolCall.status === 'success') {
-      this.appendLoadedSkill(toolCall.params.skill_id)
-    }
+
 
     if (toolCall.toolName === 'knowledge_search' && toolCall.status === 'success') {
       this.captureKnowledgeSearchCandidates(toolCall)
@@ -447,29 +440,6 @@ export class AgentHandler {
     this.config.stateAdapter.setState({
       ragSources: ragSourceDetails.map(detail => detail.filename),
       ragSourceDetails,
-    })
-  }
-
-  private appendLoadedSkill(skillId: unknown) {
-    if (typeof skillId !== 'string' || !skillId) {
-      return
-    }
-
-    const skill = this.config.resourceAdapter.getSkillSummary(skillId)
-    const current = this.config.stateAdapter.getState().loadedSkills || []
-    if (current.some((item) => item.id === skillId)) {
-      return
-    }
-
-    this.config.stateAdapter.setState({
-      loadedSkills: [
-        ...current,
-        {
-          id: skillId,
-          name: skill?.name || skillId,
-          description: skill?.description,
-        },
-      ],
     })
   }
 

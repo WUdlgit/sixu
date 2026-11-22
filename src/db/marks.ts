@@ -190,6 +190,19 @@ export async function getMarks(id: number) {
   return attachMarkTagIds(marks)
 }
 
+export async function findMarksContaining(query: string): Promise<Map<number, string>> {
+  const db = await getDb()
+  const rows = await db.select<{ id: number; snippet: string }[]>(`with hits as (
+    select id, content, desc, url, instr(lower(content), lower($1)) as c,
+      instr(lower(desc), lower($1)) as d, instr(lower(url), lower($1)) as u
+    from marks where deleted = 0
+  ) select id, case when c > 0 then substr(content, max(1, c - 45), 180)
+    when d > 0 then substr(desc, max(1, d - 45), 180)
+    else substr(url, max(1, u - 45), 180) end as snippet
+    from hits where c > 0 or d > 0 or u > 0`, [query])
+  return new Map(rows.map(row => [row.id, row.snippet]))
+}
+
 export async function getMarkPreviews(id?: number) {
   const db = await getDb()
   const marks = await db.select<Mark[]>(`
@@ -201,7 +214,8 @@ export async function getMarkPreviews(id?: number) {
       url,
       substr(desc, 1, 500) as desc,
       deleted,
-      createdAt
+      createdAt,
+      sourceId
     from marks
     where ($1 is null or ${RECORD_TAG_MATCH_SQL}) and deleted = 0
     order by createdAt desc

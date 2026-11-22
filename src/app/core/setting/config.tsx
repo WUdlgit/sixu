@@ -1,25 +1,19 @@
 import {
   BotMessageSquare,
-  LayoutTemplate,
   ScanText,
   Store,
   Drama,
   FolderOpen,
   DatabaseBackup,
   ArchiveRestore,
-  ImageUp,
   FileCog,
-  Book,
   KeyboardIcon,
   Volume2,
   Settings,
-  Puzzle,
-  Sparkles,
   PenTool,
   Brain,
   Globe2,
   Palette,
-  Blocks,
 } from "lucide-react"
 import type { ReactNode } from 'react'
 import type { BuiltinSettingSection } from '@/stores/settings-dialog'
@@ -87,28 +81,12 @@ const baseConfig: SettingNavigationItem[] = [
     anchor: 'webSearch',
   },
   {
-    icon: <Book className="size-4" />,
-    anchor: 'rag',
-  },
-  {
     icon: <Brain className="size-4" />,
     anchor: 'memories',
   },
   {
     icon: <Drama className="size-4" />,
     anchor: 'prompt',
-  },
-  {
-    icon: <Puzzle className="size-4" />,
-    anchor: 'mcp',
-  },
-  {
-    icon: <Sparkles className="size-4" />,
-    anchor: 'skills',
-  },
-  {
-    icon: <LayoutTemplate className="size-4" />,
-    anchor: 'template',
   },
   {
     group: 'data',
@@ -122,19 +100,8 @@ const baseConfig: SettingNavigationItem[] = [
     anchor: 'backup',
   },
   {
-    icon: <ImageUp className="size-4" />,
-    anchor: 'imageHosting',
-  },
-  {
     icon: <FolderOpen className="size-4" />,
     anchor: 'file',
-  },
-  {
-    group: 'extensions',
-  },
-  {
-    icon: <Blocks className="size-4" />,
-    anchor: 'plugins',
   },
 ]
 

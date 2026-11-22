@@ -66,7 +66,7 @@ export async function connectWithPassword(input: {
 }): Promise<SelfHostedProfile> {
   const { normalized, client: unauthenticated, capabilities } = await resolveServerConnection(input.serverUrl)
   if (capabilities.protocol.minimum > 1 || capabilities.protocol.maximum < 1) {
-    throw new Error('服务器与当前 NoteGen 同步协议不兼容')
+    throw new Error('服务器与当前 思序 同步协议不兼容')
   }
 
   const existing = await profileForServer(normalized.url)
@@ -128,7 +128,7 @@ export async function connectWithBrowser(input: {
 }): Promise<SelfHostedProfile> {
   const { normalized, client, capabilities } = await resolveServerConnection(input.serverUrl)
   if (capabilities.protocol.minimum > 1 || capabilities.protocol.maximum < 1) {
-    throw new Error('服务器与当前 NoteGen 同步协议不兼容')
+    throw new Error('服务器与当前 思序 同步协议不兼容')
   }
   const existing = await profileForServer(normalized.url)
   assertServerInstance(normalized.url, existing?.instanceId, capabilities.instanceId, input.confirmedInstanceId)

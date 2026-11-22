@@ -174,7 +174,7 @@ async function readNote(filePath: string, workspace: string): Promise<NoteSnapsh
 
 async function runAgentTool(name: string, input: Input, contextOverrides: { activeCanvasId?: string } = {}) {
   const tool = getToolByName(name)
-  if (!tool) throw new Error(`NoteGen 内部工具不可用: ${name}`)
+  if (!tool) throw new Error(`思序 内部工具不可用: ${name}`)
   const article = useArticleStore.getState()
   const currentEditorState = article.activeFilePath ? await readCurrentEditorState() : undefined
   const result = await tool.execute(input, {
@@ -274,7 +274,7 @@ export async function executeLocalMcpTool(toolName: string, rawArguments: unknow
         const article = useArticleStore.getState()
         const editor = article.activeFilePath ? await readCurrentEditorState() : undefined
         await assertWorkspaceUnchanged(workspace)
-        return textResult('已读取 NoteGen 当前上下文', {
+        return textResult('已读取 思序 当前上下文', {
           workspace,
           currentFile: article.activeFilePath || null,
           editor: editor ? {
@@ -547,7 +547,7 @@ export async function executeLocalMcpTool(toolName: string, rawArguments: unknow
         const id = requiredInteger(input, 'id')
         await useChatStore.getState().switchConversation(id)
         await assertWorkspaceUnchanged(workspace)
-        return textResult('已在 NoteGen 中打开对话', { id })
+        return textResult('已在 思序 中打开对话', { id })
       }
       case 'conversation_delete': {
         const id = requiredInteger(input, 'id')
@@ -586,7 +586,7 @@ export async function executeLocalMcpTool(toolName: string, rawArguments: unknow
         if (!project) throw new Error(`画布不存在: ${canvasId}`)
         await useArticleStore.getState().addTab(createCanvasTab(project))
         await assertWorkspaceUnchanged(workspace)
-        return textResult('已在 NoteGen 中打开画布', { canvasId })
+        return textResult('已在 思序 中打开画布', { canvasId })
       }
       case 'canvas_create_diagram':
       case 'canvas_apply_operations': {
@@ -618,7 +618,7 @@ export async function executeLocalMcpTool(toolName: string, rawArguments: unknow
         return textResult(`找到 ${tags.length} 个标签`, { tags })
       }
       default:
-        return errorResult('unknown_tool', `未知的 NoteGen 工具: ${toolName}`)
+        return errorResult('unknown_tool', `未知的 思序 工具: ${toolName}`)
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

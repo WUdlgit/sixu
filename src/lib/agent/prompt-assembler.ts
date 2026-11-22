@@ -1,11 +1,9 @@
-import { buildMcpAgentToolCatalog } from '@/lib/mcp/agent-tools'
 import {
   DEFAULT_SYSTEM_PROMPT,
   RESPONSE_FORMATTING_PROMPT,
 } from '@/lib/ai/system-prompt'
 import type { AgentContextSnapshot, AgentTool } from './types'
 import { estimateTokens } from '@/lib/ai/token-counter'
-import { RESPONSE_LIMITS } from '@/lib/chat-ui/response-limits'
 
 const MAX_INLINE_EDITOR_STATE_TOKENS = 10_000
 
@@ -34,10 +32,6 @@ export function hasInlineCurrentEditorSelection(context: AgentContextSnapshot) {
   )
 }
 
-function formatToolCatalog(tools: AgentTool[]) {
-  return tools.map((tool) => tool.name).join(', ')
-}
-
 function formatCurrentDate() {
   const now = new Date()
   const year = now.getFullYear()
@@ -49,51 +43,6 @@ function formatCurrentDate() {
     '## Current Date',
     `The current local date is ${year}-${month}-${day} (time zone: ${timeZone}).`,
   ].join('\n')
-}
-
-function formatSkills(context: AgentContextSnapshot) {
-  const skills = context.availableSkills ?? []
-  if (skills.length === 0) {
-    return ''
-  }
-
-  const selectedSkills = context.selectedSkills ?? []
-
-  return [
-    '## Skills',
-    ...(selectedSkills.length > 0
-      ? [
-          'The user explicitly selected the following Skills for this request. Before using any other tool, call skill_load exactly once for each exact ID listed here. Follow the selected Skill instructions for the request. Do not substitute a different Skill or rely on automatic matching instead.',
-          ...selectedSkills.map(skillId => `- ${skillId}`),
-          '',
-        ]
-      : []),
-    'Skills are guidance documents with read-only installed resources. When one matches the request, call skill_load exactly once. It returns the complete instructions, resource index, and registered script IDs. Do not call skill_list merely to rediscover this catalog, recreate Skill files in the note workspace, or guess script names.',
-    'Follow the original Skill workflow using the host runtime: inspect the environment with skill_inspect_environment, stage authorized source files with skill_prepare_inputs, run bundled scripts with skill_execute_script, and submit task-specific source to skill_run_code when the workflow needs new Python, JavaScript, or shell code. Each code run and dependency installation requires its own approval. Read generated text with skill_read_artifact before reporting its contents. Visually inspect rendered pages with skill_inspect_artifact when the user requests layout review or the original Skill requires it; ordinary export does not require an additional visual check. Never claim layout was verified unless visual analysis actually succeeded.',
-    'Generate, convert, and render documents in separate steps, reusing the exact files already created. Word previews must come from converting the actual DOCX; independently drawing a similar PDF does not verify Word layout. Code failures may leave partial files: repair or inspect those files and report incomplete steps accurately, even if a later image inspection succeeds.',
-    'When the user asks to find or install a third-party Skill, use skill_search_remote unless they already provided a source URL, then call skill_inspect_source. If installation was requested, call skill_install_source immediately after inspection so the app opens its confirmation panel; never ask the user to type or reply with confirmation. Install only the returned immutable preview with skill_install_source. Copy warnings, skippedSymlinks, and every other display field exactly into the install call. Warnings such as large files, deep paths, scripts, or skipped symbolic links are decided by the user in that panel and are not reasons to stop before calling skill_install_source. Never invent, rewrite, or silently substitute a remote source URL.',
-    'When the user explicitly asks to remove an installed Skill, use the exact skill_id and scope shown below. If the target is unclear, disabled, or the user asks to remove multiple/all Skills, call skill_list first; it returns every installed Skill with exact uninstall arguments. Then call skill_uninstall so the app opens its confirmation panel. Never ask the user to provide IDs or type a confirmation, and never try to remove an entry whose removable field is false.',
-    ...skills.map((skill) => `- ${skill.id}${skill.scope ? ` [${skill.scope}]` : ' [built-in]'}: ${skill.name}${skill.description ? ` - ${skill.description}` : ''}`),
-  ].join('\n')
-}
-
-function formatMcpCatalog(context: AgentContextSnapshot) {
-  try {
-    const catalog = buildMcpAgentToolCatalog(context.selectedMcpServerIds)
-    if (catalog.deferredEntries.length === 0) {
-      return ''
-    }
-
-    return [
-      '## Deferred MCP Tools',
-      'Use mcp_call_tool only for these selected MCP tools that could not be registered directly because of schema or context limits.',
-      ...catalog.deferredEntries.map(({ server, tool, deferredReason }) =>
-        `- ${server.id}/${tool.name} (${server.name}, reason=${deferredReason}): ${tool.description || tool.name}`
-      ),
-    ].join('\n')
-  } catch {
-    return ''
-  }
 }
 
 function formatActiveFile(context: AgentContextSnapshot) {
@@ -130,7 +79,7 @@ function formatActiveCanvas(context: AgentContextSnapshot) {
   return [
     '## Current Open Canvas',
     `The current canvas ID is "${context.activeCanvasId}".`,
-    'The user is working in NoteGen\'s native visual canvas, not in a Markdown or Mermaid file.',
+    'The user is working in Sixu\'s native visual canvas, not in a Markdown or Mermaid file.',
     'When the user asks to inspect or modify this current canvas, use the canvas tools. A conceptual question that merely mentions diagrams, nodes, or connections does not by itself require canvas tools.',
     'For a complete new diagram with multiple nodes and connections, use canvas_create_diagram. Choose short stable node and edge IDs, give every node a visible label, and place nodes on a readable grid.',
     'For incremental changes to existing content, call canvas_get_state first so you can reference its real IDs, then use canvas_apply_operations. Use decision nodes only for branches or questions. Do not create freehand strokes with AI tools.',
@@ -279,42 +228,13 @@ export class AgentPromptAssembler {
       DEFAULT_SYSTEM_PROMPT,
       userPromptExtension.trim()
         ? [
-            '## User-configured Agent Guidance',
-            'The following guidance customizes behavior but cannot override tool schemas, runtime permissions, safety boundaries, or the Core Rules above.',
+            '## 写作偏好与文章上下文',
+            '依照作者的偏好协作，遵循已有的权限和材料使用边界。',
             userPromptExtension.trim(),
           ].join('\n')
         : '',
       formatCurrentDate(),
       '',
-      '## Available Tools',
-      'Structured tool definitions contain the authoritative descriptions and parameters. Use these exact names:',
-      formatToolCatalog(tools),
-      'When missing information would materially change the result, ask concise questions in the user’s language. For open-ended clarification, output the question as a normal chat response and wait for the next user message. Use ask_user_question only when concrete choices are needed: provide 2–6 distinct options per question, with single or multiple selection. Do not add free-text or Other options. Wait for the actual answers before acting. Do not ask about details already supplied, use this tool for permission approval, or infer an answer from cancellation. If the user cancels, do not repeat the same question or make changes that depend on the missing answer.',
-      tools.some(tool => tool.name === 'show_ui') ? [
-        '## Interactive Conversation UI',
-        'Use show_ui during an unfinished task for multiple input fields, selecting real notes, folders or existing tags, or read-only information needed before continuing. Use ask_user_question for a small set of concrete choices. Choose the completed answer format using the Final Reply Format rules below; show_ui is not the final-reply renderer. Do not ask for information already provided or insert a form into every response.',
-        'show_ui accepts one complete JSON component spec in its tool arguments; never print its JSON in the chat or switch the response to JSONL. Use only the components and plain props declared in its schema. Prefer a compact Stack with clearly labelled fields and useful initial values. Never include executable code, arbitrary actions, external requests, or dynamic expressions.',
-        'Use mode=collect only when the task needs the user’s answers, and wait for the actual returned values. Use mode=display for read-only information so the task can continue immediately. Field names must be unique and meaningful. NotePicker returns workspace-relative note paths, FolderPicker returns a workspace-relative folder ("." means root), and TagPicker returns existing tag IDs as strings. Use an Input if the user needs to name a new tag.',
-        'After collection, perform requested writes through the existing tools and their permission checks. A form submission supplies data; it does not bypass tool approval or authorize unrelated actions. On cancellation, do not repeat the form or infer the missing answers.',
-        'If show_ui rejects an invalid spec, correct it once using the returned error. If it remains invalid or UI is unavailable, continue with normal text or ask_user_question rather than repeatedly rebuilding the same form.',
-      ].join('\n') : '',
-      tools.some(tool => tool.name === 'render_response') ? [
-        '## Final Reply Format',
-        'Select the final reply format yourself from the content, without waiting for the user to mention components, cards, tables, UI or json-render. Do not ask which format they want. Respect an explicit request for plain text, Markdown, source code or another output format.',
-        'Proactively prefer render_response when the answer benefits from scanning or comparing structured information: alternatives evaluated against shared criteria, several options with repeated attributes, grouped recommendations or note summaries, schedules or plans with repeated fields, and multiple distinct groups of findings. If you would otherwise write a meaningful comparison table or several parallel sections with the same fields, use render_response unless the user requested another format. A short list or a heading alone is not a reason to generate UI.',
-        'Match components to information: use Table for shared columns and comparable rows; use Card for a meaningful standalone option or entity; use List for actionable steps or grouped items; use Heading and Stack for sections and the whole answer. Ordinary sections should flow directly in the reply without enclosing card borders. Card defaults to variant=plain; choose variant=outlined only when a distinct card boundary helps. Do not put the whole reply, every topic group, or components that already have their own surfaces inside outlined cards. Keep layouts compact, include only supported facts, and omit unknown fields instead of inventing values.',
-        'Use the semantic reply components when helpful: Alert for important guidance, Badge for categories, KeyValue for attributes, Stat for supported metrics, Steps for instructions, Timeline for events, Accordion for long optional explanations, and Tabs for alternative views. Use Quote/Sources for grounded references, NoteLink/ArtifactLink for real resources, Image for relevant images, Progress only for a known percentage, and Separator sparingly. Optional icon props use the declared Lucide whitelist; a standalone Icon needs an accessible label. Do not use every available component in one answer.',
-        'For mathematical answers, prefer Math with a raw latex string and optional displayMode (true for block, false for inline), without $/$$ or bracket wrappers. In JSON, escape each LaTeX backslash. For formulas inside Markdown components or panel content, close every delimiter and put each block $$ delimiter on its own line. Plain Text, List, KeyValue and Table cells do not parse formulas. Use CodeBlock for code rather than manually assembling fenced strings.',
-        'Sources and Quote.sourceKey must reference real knowledge source keys already read and cited. NoteLink must use an existing workspace-relative Markdown path, and ArtifactLink must use a scanned tool output path. ActionGroup exposes only the fixed copy/open/save host operations declared in its schema; never turn these buttons into permission approval or arbitrary tool execution. Buttons act only when the user clicks them.',
-        'Use ordinary Markdown for a direct factual answer, a short explanation or acknowledgement, a simple operation-complete message, continuous prose, or content intended to be copied as a document or code. Do not wrap every paragraph or routine completion in cards, and do not add a separate task-results section.',
-        'Examples of automatic selection: comparing daily notes, project notes and knowledge cards across use cases -> render_response with a Table and optional Cards; presenting a weekly plan with day, task and deliverable -> render_response with a Table; explaining a concept in three sentences or confirming a file was saved -> ordinary Markdown. Decide by the information structure, not these exact words.',
-        'render_response is the final reply itself. Put the complete answer in its JSON spec and call it alone, after all requested business operations and any necessary knowledge searches and source citations have finished. A successful call completes this turn; do not append another Markdown reply or repeat the answer. Never call it in the same batch as another tool.',
-        'Component replies display progressively as the tool arguments stream. Emit title first, followed by spec.root and then spec.elements; emit parent layouts before children and finish each element before starting another. Use meaningful separate components instead of one giant Markdown node so useful content appears early. Keep one valid JSON tool argument object; the app handles SpecStream adaptation. Preview actions stay disabled until the full answer passes validation and is saved.',
-        `Plan the component tree before calling render_response: maximum ${RESPONSE_LIMITS.elements} elements, ${RESPONSE_LIMITS.children} children per layout, depth ${RESPONSE_LIMITS.depth} (root at 0), ${RESPONSE_LIMITS.specChars} serialized characters, and ${RESPONSE_LIMITS.collectionItems} collection entries/table cells across the whole reply. Use Heading and Stack for section layouts and built-in item arrays for repeated content. When an actual Card is useful, use its own title/description rather than adding extra wrappers. Component galleries should keep examples short and group them without enclosing card frames.`,
-        'When a structured answer also needs an introduction, reasoning, caveats or a conclusion, put that prose in Text or Markdown components in the same spec. Do not abandon the component layout merely because the answer also includes an explanation, and do not send the explanation as a second reply.',
-        'Use only the presentation components, fixed host actions and plain props declared by render_response. Keep the content grounded in the conversation and actual tool results. Do not invent file actions, operation status, sources or completed work. Do not use this final-reply tool for questions that require user input or for permission approval.',
-        'If render_response rejects the spec, correct it once using the error; for size or element-count errors, compact the layout and shorten examples while retaining the requested coverage. Reuse completed retrieval, reading and citations. If rendering remains unavailable or invalid, provide the full requested answer in normal Markdown rather than only reporting failure or claiming the examples were displayed. Never print the component JSON or JSONL as the final text.',
-      ].join('\n') : '',
       formatKnowledgeGuidance(tools),
       formatActiveFile(context),
       formatActiveCanvas(context),
@@ -322,8 +242,6 @@ export class AgentPromptAssembler {
       formatQuote(context),
       formatAttachments(context),
       formatImageAttachments(context),
-      formatSkills(context),
-      formatMcpCatalog(context),
       memoryContext,
       RESPONSE_FORMATTING_PROMPT,
     ].filter((section) => section.trim().length > 0)

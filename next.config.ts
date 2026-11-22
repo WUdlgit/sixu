@@ -8,7 +8,8 @@ const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
   /* config options here */
-  output: "export",
+  distDir: isProd ? '.next' : '.next-dev',
+  output: isProd ? "export" : undefined,
   images: {
     unoptimized: true,
   },

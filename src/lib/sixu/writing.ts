@@ -37,6 +37,21 @@ export const SIXU_WRITING_GUIDANCE = `你是“思序”的长文章创作伙伴
 默认不联网，只有用户明确要求搜索或查找参考时才联网。搜索先列标题、链接和简短介绍，由用户选择阅读资料。
 用户的确认只适用于其明确确认的范围，不代表同意未来所有写作、文件修改或联网操作。`
 
+/**
+ * Older builds stored the writing boundaries themselves as the default prompt.
+ * The boundaries are now injected on every request, so that stored copy would
+ * be sent twice. Only an untouched default is cleared; a prompt the user edited
+ * is never rewritten.
+ */
+export function stripLegacyGuidanceFromDefaultPrompt<
+  T extends { content: string; isDefault?: boolean },
+>(promptList: T[]): T[] {
+  const isLegacyDefault = (prompt: T) =>
+    prompt.isDefault === true && prompt.content.trim() === SIXU_WRITING_GUIDANCE.trim()
+  if (!promptList.some(isLegacyDefault)) return promptList
+  return promptList.map(prompt => (isLegacyDefault(prompt) ? { ...prompt, content: '' } : prompt))
+}
+
 export function normalizeWritingProfile(value: unknown): WritingProfile {
   const source = value && typeof value === 'object' ? value as Record<string, unknown> : {}
   return Object.fromEntries(Object.entries(DEFAULT_WRITING_PROFILE).map(([key, fallback]) => [

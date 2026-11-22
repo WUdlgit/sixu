@@ -62,7 +62,7 @@
   "appLock": {
     "title": "启动密码锁",
     "description": "密码锁仅保护应用界面，不加密笔记文件；请妥善保存密码。",
-    "unlockDescription": "输入密码后打开 NoteGen。",
+    "unlockDescription": "输入密码后打开思序。",
     "loading": "正在读取密码锁设置…",
     "password": "密码",
     "currentPassword": "当前密码",
@@ -93,7 +93,7 @@
     "rememberForDayDescription": "仅在此设备有效，24 小时后需要重新验证。"
   },
   "app": {
-    "title": "NoteGen",
+    "title": "思序",
     "description": "先记录，再整理。"
   },
   "tray": {
@@ -107,7 +107,7 @@
     "window": "窗口",
     "pinToggle": "置顶/取消置顶",
     "hideWindow": "隐藏到托盘",
-    "quit": "退出 NoteGen"
+    "quit": "退出思序"
   },
   "settings": {
     "defaultModels": {
@@ -147,7 +147,7 @@
       "desc": "在这里，你可以配置应用的基本设置，包括界面主题、语言等选项。",
       "behavior": {
         "title": "应用行为",
-        "desc": "设置 NoteGen 的启动方式和关闭窗口时的行为",
+        "desc": "设置思序的启动方式和关闭窗口时的行为",
         "close": {
           "title": "关闭窗口时",
           "desc": "选择点击窗口关闭按钮后执行的操作",
@@ -159,7 +159,7 @@
         },
         "autostart": {
           "title": "开机启动",
-          "desc": "登录系统后自动启动 NoteGen",
+          "desc": "登录系统后自动启动思序",
           "error": "无法更新开机启动设置"
         },
         "autostartMinimized": {
@@ -168,8 +168,8 @@
           "error": "无法更新自启后隐藏设置"
         },
         "closePrompt": {
-          "title": "关闭 NoteGen？",
-          "desc": "你可以将 NoteGen 保留在系统托盘，或彻底退出应用。",
+          "title": "关闭思序？",
+          "desc": "你可以将思序保留在系统托盘，或彻底退出应用。",
           "cancel": "取消",
           "minimize": "最小化到托盘",
           "quit": "退出应用"
@@ -375,7 +375,7 @@
     },
     "webClipper": {
       "title": "浏览器剪藏",
-      "desc": "将 Chrome 或 Edge 中的网页正文、选区和链接保存到 NoteGen 记录。",
+      "desc": "将 Chrome 或 Edge 中的网页正文、选区和链接保存到思序记录。",
       "serviceTitle": "本机服务",
       "serviceDesc": "剪藏服务仅监听本机回环地址，检测到扩展后会自动连接。",
       "localService": "浏览器剪藏服务",
@@ -386,17 +386,17 @@
       "enableTitle": "启用浏览器剪藏",
       "enableDesc": "允许本机浏览器扩展自动连接、读取标签并保存记录。",
       "installTitle": "安装浏览器插件",
-      "installDesc": "前往 NoteGen 官网下载页，获取 Chrome 或 Edge 浏览器剪藏插件。",
+      "installDesc": "前往剪藏扩展下载页，获取 Chrome 或 Edge 浏览器剪藏插件。",
       "installAction": "前往官网下载",
       "installOpenFailed": "无法打开插件下载页面",
       "serverErrorTitle": "剪藏服务启动失败",
       "serverErrorDescription": "端口可能已被占用：{error}",
       "connectionsTitle": "已配对浏览器",
-      "connectionsDesc": "管理可以向本机 NoteGen 保存内容的扩展安装实例。",
+      "connectionsDesc": "管理可以向本机思序保存内容的扩展安装实例。",
       "refresh": "刷新",
       "pairedBrowsers": "连接列表",
       "pairedCount": "共 {count} 个连接",
-      "noConnections": "尚未连接浏览器。打开 NoteGen 剪藏扩展即可自动连接。",
+      "noConnections": "尚未连接浏览器。打开浏览器剪藏扩展即可自动连接。",
       "unknownBrowser": "未知浏览器",
       "connectionMeta": "扩展 {version} · 最近使用 {time}",
       "revoke": "撤销授权",
@@ -404,7 +404,7 @@
       "revokeFailed": "撤销授权失败",
       "loadFailed": "读取剪藏设置失败",
       "updateFailed": "更新剪藏设置失败",
-      "pairingTitle": "允许浏览器连接 NoteGen？",
+      "pairingTitle": "允许浏览器连接思序？",
       "pairingDescription": "确认后，该扩展可以读取你的标签列表并把网页内容保存为记录。",
       "browser": "浏览器",
       "extensionVersion": "扩展版本",
@@ -419,7 +419,7 @@
     },
     "webSearch": {
       "title": "网络搜索",
-      "desc": "配置 NoteGen 的三层联网搜索方案，AI 会自行判断何时需要搜索。",
+      "desc": "配置思序的三层联网搜索方案，AI 会自行判断何时需要搜索。",
       "nativeEnabled": "启用模型原生搜索",
       "thirdPartyEnabled": "启用第三方搜索",
       "basicEnabled": "启用免 Key 搜索",
@@ -571,9 +571,9 @@
     },
     "mcp": {
       "title": "MCP",
-      "desc": "通过 Model Context Protocol 连接外部工具，或让本机 AI 访问 NoteGen。",
+      "desc": "通过 Model Context Protocol 连接外部工具，或让本机 AI 访问思序。",
       "externalTab": "外部 MCP 服务",
-      "accessTab": "访问 NoteGen",
+      "accessTab": "访问思序",
       "enableTitle": "启用 MCP 功能",
       "enableDesc": "启用后，AI 可以调用配置的 MCP 服务器提供的工具。",
       "servers": "服务器列表",
@@ -662,7 +662,7 @@
       "runtimeManualOnly": "当前平台暂不支持自动安装该运行时，请手动安装后重新检查。",
       "installRuntime": "安装运行时",
       "runtimeInstallTitle": "安装运行时",
-      "runtimeInstallDesc": "确认后，NoteGen 将执行以下安装命令。",
+      "runtimeInstallDesc": "确认后，思序将执行以下安装命令。",
       "runtimeInstallPreparing": "准备安装",
       "runtimeInstallRunning": "安装中",
       "runtimeInstallCompleted": "安装完成",
@@ -686,7 +686,7 @@
         "discover": "发现"
       },
       "recommended": {
-        "title": "NoteGen 精选",
+        "title": "思序精选",
         "description": "发现适合笔记与写作的技能，选择后即可安装。",
         "empty": "暂无推荐技能",
         "loadError": "推荐技能加载失败",
@@ -742,7 +742,7 @@
       "userInvocable": "在斜杠菜单显示",
       "importHelp": "支持导入 zip 格式的 Skill，zip 文件需包含 SKILL.md 文件。",
       "workspaceInstallHelp": "安装到当前工作区的 skills 目录，仅供当前工作区使用。",
-      "globalInstallHelp": "安装到 NoteGen 的全局 Skills 目录，可供所有工作区使用。",
+      "globalInstallHelp": "安装到思序的全局 Skills 目录，可供所有工作区使用。",
       "metadata": "元数据",
       "content": "指令内容",
       "noSkills": "还没有技能",
@@ -801,7 +801,7 @@
         "documentExpired": "预览已过期，请重新生成"
       },
       "title": "插件管理",
-      "desc": "发现、安装、授权并配置 NoteGen 扩展。插件代码目前仅在桌面端运行。",
+      "desc": "发现、安装、授权并配置思序扩展。插件代码目前仅在桌面端运行。",
       "loading": "正在加载插件...",
       "initializationFailed": "插件初始化失败",
       "required": "必需",
@@ -949,7 +949,7 @@
         "author": "作者",
         "unknown": "未知",
         "apiVersion": "插件 API",
-        "minAppVersion": "最低 NoteGen 版本",
+        "minAppVersion": "最低思序版本",
         "platforms": "支持平台",
         "contentHash": "内容哈希",
         "commands": "命令",
@@ -959,7 +959,7 @@
       "settings": {
         "title": "插件设置",
         "contextChanged": "插件或工作区已变化，请重新打开插件设置后再保存。",
-        "desc": "这些值由 NoteGen 校验并保存。",
+        "desc": "这些值由思序校验并保存。",
         "none": "此插件没有可配置项。",
         "invalidNumber": "请输入有效数字。",
         "relativePathOnly": "请使用不包含 .. 的工作区相对路径。",
@@ -973,7 +973,7 @@
       },
       "updates": {
         "summaryTitle": "有 {count} 个插件可更新",
-        "summaryDesc": "插件会以原子方式更新；支持回滚时，NoteGen 会保留上一个版本。",
+        "summaryDesc": "插件会以原子方式更新；支持回滚时，思序会保留上一个版本。",
         "operationFailed": "插件操作失败",
         "available": "可更新",
         "current": "已是最新",
@@ -1053,7 +1053,7 @@
       "ux": {
         "discover": "发现",
         "technicalDetails": "技术信息",
-        "importHelp": "在插件项目运行 notegen-plugin dev，然后导入一次源码目录。NoteGen 会识别 .notegen/package，之后成功构建的版本会自动重载。",
+        "importHelp": "在插件项目运行 notegen-plugin dev，然后导入一次源码目录。思序会识别 .notegen/package，之后成功构建的版本会自动重载。",
         "permissionNeeded": "插件需要目录授权",
         "managePlugin": "管理插件"
       },
@@ -1075,7 +1075,7 @@
         "dailyFolderHelp": "允许在 {folder} 文件夹内创建和打开笔记。保留日期子目录；目录不存在时由插件创建。",
         "title": "确认 {name} 的权限",
         "contextChanged": "插件或工作区已变化，请关闭此窗口并重新审核当前权限。",
-        "desc": "NoteGen 按工作区授予权限。必需权限不可取消，可选权限由你决定。",
+        "desc": "思序按工作区授予权限。必需权限不可取消，可选权限由你决定。",
         "togglePermission": "允许权限：{permission}",
         "pathLabel": "允许访问的相对路径",
         "pathPlaceholder": "当前工作区内的目录或文件",
@@ -1128,7 +1128,7 @@
         "noDevelopmentPlugins": "尚未加载开发插件",
         "noDevelopmentPluginsDesc": "在上方输入解包后的插件目录，开始本地开发。",
         "logsTitle": "插件运行日志",
-        "logsDesc": "日志仅保存在内存中，可在此手动清除；重启 NoteGen 也会清除日志。",
+        "logsDesc": "日志仅保存在内存中，可在此手动清除；重启思序也会清除日志。",
         "logFilterLabel": "按插件筛选日志",
         "allLogs": "全部插件",
         "logLevels": {
@@ -1736,7 +1736,7 @@
       "resourcesTitle": "资源与支持",
       "resourcesDesc": "查看文档、版本记录，或进入社区反馈问题。",
       "licenseText": "思序修改版 © 2026 WUdlgit · 基于 © 2025 codexu 的 NoteGen · GPL-3.0 发布 · 不提供任何担保（§15–16）· 源码 github.com/WUdlgit/sixu",
-      "version": "NoteGen v{version}",
+      "version": "思序 v{version}",
       "checkReleases": "查询历史版本",
       "language": "语言",
       "checkUpdate": "检查更新",
@@ -1784,7 +1784,7 @@
         },
         "donation": {
           "title": "捐赠支持",
-          "desc": "如果 NoteGen 对你有帮助，可以通过捐赠支持项目持续维护。"
+          "desc": "此处的捐赠将用于支持上游开源项目的维护。"
         },
         "docs": {
           "title": "文档与配置",
@@ -1807,7 +1807,7 @@
           "desc": "配置 Git、S3 和 WebDAV 同步。"
         },
         "donate": {
-          "title": "支持 NoteGen",
+          "title": "支持上游开源项目",
           "buttonName": "捐赠",
           "desc": "前往捐赠页面支持项目。"
         },
@@ -2021,7 +2021,7 @@
           "protocol-conflict": "服务器检测到版本冲突",
           "symlink-ignored": "符号链接已忽略，不会参与同步"
         },
-        "personalDomainDependencyHint": "关闭标签会暂停依赖标签的记录、关联笔记、画布与消息，关闭会话会暂停消息。重新启用后会补齐远端内容。附件传输覆盖 NoteGen 管理的本地资源，外部文件仍需单独备份。",
+        "personalDomainDependencyHint": "关闭标签会暂停依赖标签的记录、关联笔记、画布与消息，关闭会话会暂停消息。重新启用后会补齐远端内容。附件传输覆盖思序管理的本地资源，外部文件仍需单独备份。",
         "setupReview": "确认同步内容",
         "serverUrlHint": "填写服务器地址，例如 https://sync.example.com 或 http://192.168.1.10:3789。",
         "syncNeedsAttention": "部分变更尚未同步，请打开同步状态重试或处理冲突。",
@@ -2029,7 +2029,7 @@
         "continueSetup": "继续配置",
         "authorized": "已授权",
         "automaticSyncTitle": "自动同步",
-        "automaticSyncDescription": "确认配置后，NoteGen 会在联网时自动同步变更，重新连接后补齐数据。离线时的修改会先保存在本机，等待上传。",
+        "automaticSyncDescription": "确认配置后，思序会在联网时自动同步变更，重新连接后补齐数据。离线时的修改会先保存在本机，等待上传。",
         "domainPaused": "因{dependency}同步关闭而暂停",
         "switchWorkspace": "切换工作区",
         "createWorkspaceSection": "新建工作区",
@@ -2079,7 +2079,7 @@
       "newToken": "创建 access token",
       "tokenPermissionGuide": "查看权限说明",
       "toggleTokenVisibility": "显示或隐藏 Access Token",
-      "newTokenDesc": "建议使用 Fine-grained token。已有仓库需要 Contents 读写权限；由 NoteGen 创建仓库还需要 Administration 读写权限。",
+      "newTokenDesc": "建议使用 Fine-grained token。已有仓库需要 Contents 读写权限；由思序创建仓库还需要 Administration 读写权限。",
       "giteeTokenDesc": "Gitee 私人令牌用于同步数据，需要有仓库的读写权限，配置后将自动创建文件仓库（私有）和图床仓库。",
       "imageRepoSetting": "开启图床",
       "imageRepoSettingDesc": "你已经配置了图床仓库，开启此项将使用图床仓库，否则将使用本地存储。",
@@ -2156,7 +2156,7 @@
       "customImageRepo": "自定义图床仓库名",
       "customImageRepoDesc": "留空则使用默认仓库名",
       "backupMethod": "同步方式",
-      "backupMethodDesc": "设为当前同步方式后，NoteGen 数据同步将使用该平台；备份与恢复仍是独立功能。",
+      "backupMethodDesc": "设为当前同步方式后，思序数据同步将使用该平台；备份与恢复仍是独立功能。",
       "createRepo": "创建",
       "creating": "创建中",
       "checkRepo": "检查仓库",
@@ -2226,7 +2226,7 @@
         "title": "网盘同步",
         "description": "通过 OneDrive、iCloud Drive 等云盘文件夹同步数据。",
         "androidDescription": "选择系统文件应用中的网盘文件夹。",
-        "dialogTitle": "选择云盘中的 NoteGen 文件夹",
+        "dialogTitle": "选择云盘中的思序文件夹",
         "workspaceWarningTitle": "工作区尚未迁移",
         "workspaceWarningDescription": "当前工作区不在所选云盘文件夹中。你可以直接切换，或复制现有笔记后切换。",
         "switchWorkspace": "直接切换工作区",
@@ -2235,7 +2235,7 @@
         "migrateWorkspace": "复制笔记并切换工作区",
         "migrating": "正在迁移",
         "migrationConfirmTitle": "迁移工作区到云盘",
-        "migrationConfirm": "NoteGen 将把当前工作区完整复制到所选云盘文件夹，然后切换到新工作区。原工作区会保留为安全副本；云盘服务商可能读取复制后的笔记内容。是否继续？",
+        "migrationConfirm": "思序将把当前工作区完整复制到所选云盘文件夹，然后切换到新工作区。原工作区会保留为安全副本；云盘服务商可能读取复制后的笔记内容。是否继续？",
         "migrationSuccess": "工作区迁移完成",
         "migrationSuccessDescription": "已复制 {count} 个文件，后续 Markdown 变更将由云盘直接同步。",
         "migrationFailed": "工作区迁移失败",
@@ -2254,13 +2254,13 @@
       },
       "oneDrive": {
         "title": "OneDrive",
-        "description": "登录 Microsoft 账号，将 NoteGen 数据同步到 OneDrive。",
+        "description": "登录 Microsoft 账号，将思序数据同步到 OneDrive。",
         "clientId": "Microsoft 应用 Client ID",
         "clientIdPlaceholder": "请输入 Client ID",
-        "clientIdDescription": "测试版本需要填写 Microsoft Entra 中注册的应用 Client ID。正式版本将由 NoteGen 内置。",
+        "clientIdDescription": "测试版本需要填写 Microsoft Entra 中注册的应用 Client ID。正式版本将由思序内置。",
         "folder": "同步位置",
         "folderValue": "OneDrive / Apps / NoteGen",
-        "folderDescription": "NoteGen 仅在自己的应用文件夹中保存和同步数据。",
+        "folderDescription": "思序仅在自己的应用文件夹中保存和同步数据。",
         "notConnected": "尚未连接 OneDrive",
         "connected": "已连接",
         "disconnected": "未连接",
@@ -2272,8 +2272,8 @@
         "connectFailed": "无法连接 OneDrive",
         "disconnectFailed": "无法断开 OneDrive",
         "signInTitle": "完成 Microsoft 登录",
-        "signInDescription": "在打开的页面中输入代码 {code}，完成后请返回 NoteGen。",
-        "signInDescriptionCopied": "代码 {code} 已复制，请在打开的页面中粘贴，完成后返回 NoteGen。",
+        "signInDescription": "在打开的页面中输入代码 {code}，完成后请返回思序。",
+        "signInDescriptionCopied": "代码 {code} 已复制，请在打开的页面中粘贴，完成后返回思序。",
         "openSignIn": "打开登录页面",
         "workspace": "本地镜像工作区",
         "workspaceDescription": "OneDrive 使用独立的本地工作区保存离线副本，并与云端双向同步。",
@@ -2291,7 +2291,7 @@
         "workspaceTransferFailed": "有 {count} 个文件同步失败，请重试。",
         "workspaceSetupFailed": "无法创建或切换 OneDrive 工作区",
         "statusDisconnectedTitle": "尚未连接 OneDrive",
-        "statusDisconnectedDescription": "点击连接后，NoteGen 会引导你完成 Microsoft 登录。",
+        "statusDisconnectedDescription": "点击连接后，思序会引导你完成 Microsoft 登录。",
         "statusRequestingCodeTitle": "正在获取登录代码",
         "statusRequestingCodeDescription": "正在向 Microsoft 请求一次性登录代码。",
         "statusCodeCopiedTitle": "登录代码已复制",
@@ -2301,9 +2301,9 @@
         "statusOpeningBrowserTitle": "正在打开浏览器",
         "statusOpeningBrowserDescription": "即将前往 Microsoft 登录页面。",
         "statusWaitingAuthorizationTitle": "等待 Microsoft 授权",
-        "statusWaitingAuthorizationDescription": "请在浏览器中完成登录，然后返回 NoteGen。",
+        "statusWaitingAuthorizationDescription": "请在浏览器中完成登录，然后返回思序。",
         "statusConnectingTitle": "正在连接 OneDrive",
-        "statusConnectingDescription": "已返回 NoteGen，正在等待 Microsoft 确认并建立连接。",
+        "statusConnectingDescription": "已返回思序，正在等待 Microsoft 确认并建立连接。",
         "statusPreparingWorkspaceTitle": "正在准备 OneDrive 工作区",
         "statusPreparingWorkspaceDescription": "账号已连接，正在创建、切换并同步本地镜像工作区。",
         "statusPreparingRemoteWorkspaceDescription": "正在创建新的本地镜像工作区，并拉取 OneDrive 中已有的内容。",
@@ -2322,7 +2322,7 @@
         "migrateWorkspace": "复制笔记并切换工作区",
         "migrating": "正在迁移",
         "migrationConfirmTitle": "迁移工作区到 iCloud",
-        "migrationConfirm": "NoteGen 将把当前工作区完整复制到所选 iCloud 文件夹，然后切换到新工作区。原工作区会保留为安全副本；iCloud 可能读取复制后的笔记内容。是否继续？",
+        "migrationConfirm": "思序将把当前工作区完整复制到所选 iCloud 文件夹，然后切换到新工作区。原工作区会保留为安全副本；iCloud 可能读取复制后的笔记内容。是否继续？",
         "migrationSuccess": "工作区迁移完成",
         "migrationSuccessDescription": "已复制 {count} 个文件，后续 Markdown 变更将通过 iCloud 同步。",
         "migrationFailed": "工作区迁移失败",
@@ -2725,7 +2725,7 @@
         "nativeBackupFileJournalPending": "仍有未完成的文件写入，恢复已暂停。请关闭正在编辑的文件后继续恢复。",
         "nativeBootstrapIncomplete": "仍有 {path} 个快照对象未能写入本机，初始化尚未完成。已保留失败信息，后续会重试。",
         "nativeLocalSnapshotPending": "服务器已接受本地修改，但本机副本尚未恢复完整，正在等待重试；请保留现有备份。",
-        "nativeTagIdentityMissing": "此标签缺少本地同步身份，已暂停相关条目。请重启 NoteGen 完成本地数据初始化后重试。",
+        "nativeTagIdentityMissing": "此标签缺少本地同步身份，已暂停相关条目。请重启思序完成本地数据初始化后重试。",
         "nativeStorageBudgetExceeded": "实例或账号存储预算已用尽。请联系管理员调整预算或清理保留数据后重试。"
       }
     },
@@ -2955,15 +2955,15 @@
     },
     "backup": {
       "title": "备份与恢复",
-      "desc": "创建和恢复 NoteGen 数据快照。",
+      "desc": "创建和恢复思序数据快照。",
       "howItWorks": {
         "title": "这是备份，不是多端同步",
-        "description": "NoteGen 会在你选择的文件夹中生成独立的 .ngbackup 快照，不会改变现有同步配置。"
+        "description": "思序会在你选择的文件夹中生成独立的 .ngbackup 快照，不会改变现有同步配置。"
       },
       "directory": {
         "title": "备份目录",
-        "description": "请选择专门用于存放 NoteGen 备份的文件夹，不要选择当前笔记工作区。",
-        "dialogTitle": "选择 NoteGen 备份目录",
+        "description": "请选择专门用于存放思序备份的文件夹，不要选择当前笔记工作区。",
+        "dialogTitle": "选择思序备份目录",
         "empty": "尚未选择备份目录",
         "choose": "选择文件夹",
         "open": "打开",
@@ -2972,9 +2972,9 @@
       },
       "automation": {
         "title": "自动备份",
-        "description": "NoteGen 启动后会检查是否到期，并自动保留最近的快照。",
+        "description": "思序启动后会检查是否到期，并自动保留最近的快照。",
         "schedule": "频率",
-        "scheduleDescription": "自动备份只在 NoteGen 运行时执行。",
+        "scheduleDescription": "自动备份只在思序运行时执行。",
         "disabled": "关闭",
         "daily": "每天",
         "weekly": "每周",
@@ -2991,22 +2991,22 @@
       },
       "history": {
         "title": "备份历史",
-        "description": "这里只显示所选目录中的 NoteGen 备份，并会在读取时校验格式。",
+        "description": "这里只显示所选目录中的思序备份，并会在读取时校验格式。",
         "empty": "这个目录中还没有备份",
         "invalid": "备份文件无效",
         "workspace": "含工作区"
       },
       "restore": {
         "import": "选择其他备份",
-        "chooseTitle": "选择 NoteGen 备份文件",
+        "chooseTitle": "选择思序备份文件",
         "action": "恢复",
         "confirmTitle": "从这份备份恢复？",
-        "confirmDescription": "NoteGen 会先把当前数据备份到所选目录，然后恢复应用数据并重启。备份中的工作区会恢复到新的隔离目录，不会覆盖你当前的工作区文件。",
+        "confirmDescription": "思序会先把当前数据备份到所选目录，然后恢复应用数据并重启。备份中的工作区会恢复到新的隔离目录，不会覆盖你当前的工作区文件。",
         "cancel": "取消",
         "confirm": "备份当前数据并恢复",
         "restoring": "正在恢复",
         "failedTitle": "恢复失败",
-        "failedDescription": "未能恢复备份：{error}。NoteGen 将重启并重新打开数据库。",
+        "failedDescription": "未能恢复备份：{error}。思序将重启并重新打开数据库。",
         "safetyBackupError": "无法创建恢复前安全备份，恢复已取消"
       },
       "createSuccess": "备份已创建",
@@ -3146,16 +3146,16 @@
       "exportButton": "导出"
     },
     "localMcp": {
-      "title": "让 AI 访问 NoteGen",
+      "title": "让 AI 访问思序",
       "desc": "允许其他本机 AI 工具通过 MCP 访问当前工作区。",
-      "serviceTitle": "NoteGen MCP Server",
+      "serviceTitle": "思序 MCP Server",
       "running": "运行中",
       "stopped": "已停止",
       "error": "端口错误",
       "portErrorTitle": "无法启动本地 MCP Server",
       "permissionDesc": "外部 AI 可管理当前工作区（{workspace}）中的全部 Markdown 文件，切换工作区后自动跟随。",
       "defaultWorkspace": "默认工作区",
-      "defaultConnectionName": "NoteGen",
+      "defaultConnectionName": "思序",
       "portTitle": "服务端口",
       "portDesc": "仅监听本机，保存后立即生效；已有 Agent 需要更新连接地址。",
       "save": "保存",
@@ -3386,39 +3386,6 @@
       "newModel": "新模型",
       "checkConnection": "检测连接",
       "model": "模型",
-      "defaultModels": {
-        "title": "NoteGen",
-        "desc": "NoteGen 为用户提供免费的 AI 模型服务，由硅基流动和 AIHubMix 提供支持，无需配置即可使用基础功能。",
-        "chatModel": {
-          "name": "NoteGen AI",
-          "type": "对话模型",
-          "desc": "开箱即用，无需配置"
-        },
-        "embeddingModel": {
-          "name": "BAAI/bge-m3",
-          "type": "嵌入模型",
-          "desc": "用于文本向量化、语义搜索等功能"
-        },
-        "visionModel": {
-          "name": "OpenGVLab/InternVL2-8B",
-          "type": "视觉模型",
-          "desc": "支持图像理解、视觉问答等功能"
-        },
-        "completionModel": {
-          "name": "快速补全",
-          "type": "补全模型",
-          "desc": "用于 Markdown 编辑器的 AI 内联补全，类似 GitHub Copilot，快速生成续写内容"
-        },
-        "poweredBy": "由 SiliconFlow 提供技术支持"
-      }
-    },
-    "imageMethod": {
-      "title": "图像识别",
-      "desc": "默认使用系统 OCR 识别图片；配置 VLM 后会优先使用 VLM，失败时自动回退 OCR。",
-      "enable": {
-        "title": "启用图像识别",
-        "desc": "开启后，在截图记录和插图记录时会自动进行图片识别。关闭后将跳过图片识别步骤。"
-      },
       "ocr": {
         "title": "系统 OCR",
         "desc": "默认使用当前系统提供的 OCR 能力。",
@@ -3481,7 +3448,7 @@
     },
     "shortcuts": {
       "title": "快捷键",
-      "desc": "在这里，你可以配置快捷键，帮助你更高效地使用 NoteGen。",
+      "desc": "在这里，你可以配置快捷键，帮助你更高效地使用思序。",
       "resetDefaults": "重置",
       "clear": "清空",
       "noShortcut": "未设置",
@@ -3493,7 +3460,7 @@
       "conflictGlobal": "与全局快捷键「{name}」冲突",
       "globalShortcuts": {
         "title": "全局快捷键",
-        "desc": "这些快捷键由系统注册，NoteGen 不在前台时也可能触发。"
+        "desc": "这些快捷键由系统注册，思序不在前台时也可能触发。"
       },
       "editorShortcuts": {
         "title": "编辑器快捷键",
@@ -3799,12 +3766,12 @@
       "detected": "检测到"
     },
     "capture": {
-      "desktopScreenshotPermissionDenied": "请在 macOS 系统设置 → 隐私与安全性 → 屏幕与系统音频录制（部分版本为屏幕录制）中允许 NoteGen，然后重新打开应用。",
+      "desktopScreenshotPermissionDenied": "请在 macOS 系统设置 → 隐私与安全性 → 屏幕与系统音频录制（部分版本为屏幕录制）中允许思序，然后重新打开应用。",
       "desktopScreenshotUnsupportedSession": "当前桌面会话不支持直接框选截图。Wayland 下请使用系统截图后导入图片；X11 下可使用桌面截图。",
       "desktopScreenshotCaptureFailed": "桌面截图失败，请检查屏幕权限和显示器连接后重试。",
       "desktopScreenshotSaveRetry": "截图仍保留在本机，点击重试可继续保存。",
       "desktopScreenshotSavedTitle": "截图已保存",
-      "desktopScreenshotSavedBody": "已保存到 NoteGen，可稍后在记录中查看。",
+      "desktopScreenshotSavedBody": "已保存到思序，可稍后在记录中查看。",
       "saveTarget": "保存到",
       "saveTargetPlaceholder": "选择标签",
       "saved": "记录已保存",
@@ -4510,7 +4477,7 @@
             "single": "单选",
             "multiple": "多选",
             "done": "完成选择",
-            "notificationTitle": "NoteGen 等待你的回答",
+            "notificationTitle": "思序等待你的回答",
             "notificationBody": "Agent 有问题需要你补充信息。"
           },
           "confirmation": {
@@ -4524,7 +4491,7 @@
             "cancelled": "已取消",
             "session": "本次会话允许",
             "notification": {
-              "title": "NoteGen 需要你的确认",
+              "title": "思序需要你的确认",
               "description": "Agent 正在等待你确认一项操作。"
             },
             "fallback": {
@@ -4743,6 +4710,8 @@
             "folders": "文件夹",
             "records": "记录",
             "canvases": "画布",
+            "chapters": "本文章节",
+            "articleSources": "本文素材",
             "untitledRecord": "未命名记录",
             "recordFallback": "记录内容",
             "canvasSummary": "{nodes} 个节点，{edges} 条连线"
@@ -5324,7 +5293,7 @@
         "file": "选择文件",
         "content": "输入内容",
         "contentTitle": "导入画布内容",
-        "contentDescription": "支持 NoteGen Canvas JSON 或 Mermaid 流程图内容，导入后会替换当前画布。",
+        "contentDescription": "支持思序 Canvas JSON 或 Mermaid 流程图内容，导入后会替换当前画布。",
         "contentPlaceholder": "粘贴 Canvas JSON 或 Mermaid 内容…",
         "confirm": "导入到当前画布"
       },
@@ -5336,7 +5305,7 @@
         "png2x": "PNG · 2× 高清",
         "png4x": "PNG · 4× 超清",
         "svg": "SVG · 矢量图",
-        "canvasFile": "NoteGen Canvas JSON",
+        "canvasFile": "思序 Canvas JSON",
         "mermaid": "Mermaid 流程图"
       }
     },
@@ -5497,12 +5466,12 @@
       },
       "onboarding": {
         "title": "新手引导",
-        "subtitle": "跟着这三步体验 NoteGen 的核心工作流。",
+        "subtitle": "跟着这三步体验思序的核心工作流。",
         "start": "开始引导",
         "viewHint": "查看提示",
         "continue": "继续下一步",
         "completed": "已完成",
-        "allDone": "新手任务已全部完成，你已经体验了 NoteGen 的基础工作流。",
+        "allDone": "新手任务已全部完成，你已经体验了思序的基础工作流。",
         "stepLabel": "任务 ({current}/{total})",
         "stepCompletedLabel": "已完成任务 ({current}/{total})",
         "afterOrganizeDialog": {

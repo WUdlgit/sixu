@@ -1,6 +1,5 @@
 "use client"
 import * as React from "react"
-import { AgentPlan } from "@/components/ui/agent-plan"
 import { FileText, ChevronRight, Database, ExternalLink, NotebookPen, PanelsTopLeft } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { usePathname, useRouter } from "next/navigation"
@@ -11,10 +10,6 @@ import useCanvasStore from "@/stores/canvas"
 import useMarkStore from "@/stores/mark"
 import { useSidebarStore } from "@/stores/sidebar"
 import useTagStore from "@/stores/tag"
-import { AgentRunTimeline } from "./agent-run-timeline"
-import type { AgentRunStatus, AgentSkillSummary, AgentTraceEvent, ToolCall } from "@/lib/agent/types"
-import type { Chat } from "@/db/chats"
-import { ChatUiMessages } from "@/components/chat-ui/chat-ui-messages"
 
 interface RagSourceDetail {
   filepath: string
@@ -33,93 +28,10 @@ interface RagSourceDetail {
   updatedAt?: number
 }
 
-interface AgentPanelWithRagProps {
-  chat?: Chat
-  // RAG 相关
+export function ReadingSources({ragSources = [], ragSourceDetails = []}: {
   ragSources?: string[]
   ragSourceDetails?: RagSourceDetail[]
-
-  // Agent 历史模式
-  agentHistoryJson?: string
-
-  // Agent 实时模式（如果需要）
-  isRunning?: boolean
-  isThinking?: boolean
-  currentThought?: string
-  thoughtHistory?: string[]
-  completedSteps?: Array<{
-    thought: string
-    action?: { tool: string; params: Record<string, any> }
-    observation?: string
-    duration?: number
-  }>
-  currentAction?: string
-  currentObservation?: string
-  toolCalls?: Array<{
-    id: string
-    toolName: string
-    params: Record<string, any>
-    result?: { success: boolean; message?: string; data?: any; error?: string }
-    status: "pending" | "running" | "success" | "error"
-    timestamp: number
-  }>
-  pendingConfirmation?: {
-    toolName: string
-    params: Record<string, any>
-    originalContent?: string
-    modifiedContent?: string
-    filePath?: string
-    from?: number
-    to?: number
-    canApproveForSession?: boolean
-    sessionApprovalType?: "runtime-script"
-    sessionApprovalKey?: string
-  }
-  confirmationHistory?: Array<{
-    toolName: string
-    params: Record<string, any>
-    status: "pending" | "confirmed" | "cancelled"
-    timestamp: number
-    scope?: "once" | "conversation"
-    sessionApprovalType?: "runtime-script"
-    sessionApprovalKey?: string
-  }>
-  currentStepStartTime?: number
-  onConfirm?: (scope?: "once" | "conversation") => void
-  onCancel?: () => void
-}
-
-interface StructuredAgentHistory {
-  modelName?: string
-  runId?: string
-  status?: AgentRunStatus
-  traceEvents?: AgentTraceEvent[]
-  toolCalls?: ToolCall[]
-  loadedSkills?: AgentSkillSummary[]
-}
-
-/**
- * Agent 面板组件 - 将知识库检索和 Agent 执行合并在一起
- */
-export function AgentPanelWithRag({
-  chat,
-  ragSources = [],
-  ragSourceDetails = [],
-  agentHistoryJson,
-  isRunning = false,
-  isThinking = false,
-  currentThought = "",
-  thoughtHistory = [],
-  completedSteps = [],
-  currentAction = "",
-  currentObservation = "",
-  toolCalls = [],
-  pendingConfirmation,
-  confirmationHistory = [],
-  currentStepStartTime,
-  onConfirm,
-  onCancel,
-}: AgentPanelWithRagProps) {
+}) {
   const t = useTranslations()
   const locale = useLocale()
   const router = useRouter()
@@ -127,25 +39,6 @@ export function AgentPanelWithRag({
   const [isRagExpanded, setIsRagExpanded] = useState(false)
   const [expandedFiles, setExpandedFiles] = useState<string[]>([])
   const { setActiveFilePath } = useArticleStore()
-
-  const structuredHistory = React.useMemo<StructuredAgentHistory | null>(() => {
-    if (!agentHistoryJson) {
-      return null
-    }
-
-    try {
-      const parsed = JSON.parse(agentHistoryJson) as StructuredAgentHistory
-      return parsed && typeof parsed === "object" ? parsed : null
-    } catch {
-      return null
-    }
-  }, [agentHistoryJson])
-
-  const hasStructuredHistory = Boolean(
-    structuredHistory?.runId ||
-    structuredHistory?.status ||
-    structuredHistory?.traceEvents?.length
-  )
 
   // 创建文件名到详情的映射
   const detailMap = React.useMemo(
@@ -224,40 +117,11 @@ export function AgentPanelWithRag({
     )
   }
 
-  // 确定模式：如果有 agentHistoryJson，使用历史模式；否则使用实时模式
-  const mode: "live" | "history" = agentHistoryJson ? "history" : "live"
-
-  // 如果既没有 RAG 也没有 Agent 内容，不渲染
-  const hasRag = ragSources.length > 0
-  const hasAgent = agentHistoryJson || isRunning || thoughtHistory.length > 0
-
-  if (!hasRag && !hasAgent) {
-    return null
-  }
-
-  if (hasStructuredHistory) {
-    return (
-      <AgentRunTimeline
-        chat={chat}
-        modelName={structuredHistory?.modelName}
-        status={structuredHistory?.status || "completed"}
-        isRunning={false}
-        traceEvents={structuredHistory?.traceEvents || []}
-        toolCalls={structuredHistory?.toolCalls || []}
-        ragSources={ragSources}
-        ragSourceDetails={ragSourceDetails}
-        loadedSkills={structuredHistory?.loadedSkills || []}
-      />
-    )
-  }
-
+  if (!ragSources.length) return null
   return (
     <div className="w-full">
       <div className="overflow-hidden">
         <ul className="space-y-2">
-          {/* 知识库检索步骤 */}
-          {hasRag && (
-            <>
               <li>
                 <button
                   type="button"
@@ -351,33 +215,8 @@ export function AgentPanelWithRag({
                   </li>
                 )
               })}
-            </>
-          )}
-
-          {/* Agent 执行步骤 - 使用 AgentPlan embedded 模式 */}
-          {hasAgent && (
-            <AgentPlan
-              mode={mode}
-              isRunning={isRunning}
-              isThinking={isThinking}
-              currentThought={currentThought}
-              thoughtHistory={thoughtHistory}
-              completedSteps={completedSteps}
-              currentAction={currentAction}
-              currentObservation={currentObservation}
-              toolCalls={toolCalls}
-              pendingConfirmation={pendingConfirmation}
-              confirmationHistory={confirmationHistory}
-              currentStepStartTime={currentStepStartTime}
-              historyJson={agentHistoryJson}
-              onConfirm={onConfirm}
-              onCancel={onCancel}
-              embedded={true}
-            />
-          )}
         </ul>
       </div>
-      {chat && <ChatUiMessages chat={chat} />}
     </div>
   )
 }

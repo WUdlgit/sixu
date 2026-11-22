@@ -270,7 +270,7 @@ export function OneDriveCloudFolderSync({ onActiveProviderChange }: OneDriveClou
       const next = await connectOneDrive(clientId, async code => {
         let copied = false
         try {
-          await writeText(code.userCode, { label: 'NoteGen OneDrive sign-in code' })
+          await writeText(code.userCode, { label: 'Sixu OneDrive sign-in code' })
           copied = true
         } catch (cause) {
           console.error('Failed to copy the OneDrive sign-in code:', cause)
@@ -332,7 +332,7 @@ export function OneDriveCloudFolderSync({ onActiveProviderChange }: OneDriveClou
     if (!loginCode) return
     setError('')
     try {
-      await writeText(loginCode.userCode, { label: 'NoteGen OneDrive sign-in code' })
+      await writeText(loginCode.userCode, { label: 'Sixu OneDrive sign-in code' })
       setLoginCode({ ...loginCode, copied: true })
       updatePanelStatus('openingBrowser')
       await openUrl(loginCode.verificationUrl)

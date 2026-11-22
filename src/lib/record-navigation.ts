@@ -1,5 +1,5 @@
 import { isMobileDevice } from './check'
-import { useSidebarStore } from '@/stores/sidebar'
+import { useWritingWorkspace } from '@/stores/writing-workspace'
 
 type RecordRouter = {
   push: (path: string) => void
@@ -21,11 +21,7 @@ export function handleRecordComplete(router?: RecordRouter) {
       window.location.href = '/mobile/record'
     }
   } else {
-    // 桌面端：切换到记录 tab
-    const { leftSidebarVisible, setLeftSidebarTab, toggleLeftSidebar } = useSidebarStore.getState()
-    if (!leftSidebarVisible) {
-      void toggleLeftSidebar()
-    }
-    void setLeftSidebarTab('notes')
+    // 桌面端：切换到完整素材库页面
+    useWritingWorkspace.getState().setLibraryTab('sources')
   }
 }

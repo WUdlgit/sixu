@@ -1,77 +1,264 @@
 # 思序 · Sixu
 
-一个供个人使用的长文章创作工具：从选题和对话开始，梳理经历与观点，确认大纲后再写作。
+基于 NoteGen v0.39.2 定制的个人长文章创作工具。当前为开发版。
 
-> **开发中，主要在 Windows 本机验证。** 基于 [NoteGen](https://github.com/codexu/note-gen) v0.39.2 定制，不是从零开发，也不是 NoteGen 官方发行版。保留上游版权，采用 [GPL-3.0](LICENSE)。
+定制功能与构建说明见 [SIXU.md](./SIXU.md)。上游版权和 GPLv3 LICENSE 保留。
+下方是原项目说明，其中的下载链接、版本与服务描述属于 NoteGen 上游，不是思序的发行承诺。
 
-## 为什么做
+---
 
-写长文章时，困难常常发生在动笔之前：想写什么、自己的观点是什么、有哪些真实材料。思序希望先帮助使用者把这些问题聊清楚，再进入正文。
+<div align="center">
 
-## 当前能够做什么
+# NoteGen
 
-- 创作台提供推荐选题、聊近况、大纲、全文、逐节写作和配图建议入口。
-- 按钮准备消息，由使用者检查后发送，不自动改写文件。
-- 本机保存创作方向、读者、表达习惯和避免事项，在后续请求中使用。
-- 通过上游已有的模型服务设置，连接自己的 API 服务；已实际验证 DeepSeek 对话。
-- 沿用 NoteGen 的 Markdown 编辑器和对话能力，完成过一次“讨论 → 选择切入点 → 确认大纲 → 生成一节 → 修改 → 保存 Markdown”的实际使用。
-- 修复了流式中文跨字节分块乱码、用户模型配置启动加载、未配置嵌入模型时后台反复提示等问题。
-- 为消息和会话条目增加一致性保护，以及针对缺失会话入口的保守恢复。
+**Capture first. Organize later.**
 
-“先聊再写”和“大纲确认”目前主要通过提示词引导，尚未实现严格的逐篇状态约束。上游提供的其他能力不等于已经全部在思序中验收。
+A local-first Markdown app that helps you collect scattered information and organize it into clear notes with AI.
 
-## 还在完善
+<p>
+  <a href="./README.md">English</a>
+  ·
+  <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
-- 逐篇创作阶段的持久化与严格确认。
-- 逐处修改差异、版本和备份恢复的完整验收。
-- PDF/OCR、素材关联、来源片段和页码核对。
-- 按需联网、导出体验与更充分的稳定性验证。
+<p>
+  <a href="https://notegen.top/en/">Documentation</a>
+  ·
+  <a href="https://notegen.top/en/download">Download</a>
+  ·
+  <a href="https://notegen.top/business">Business</a>
+  ·
+  <a href="https://notegen.top/donate">Donate</a>
+  ·
+  <a href="https://github.com/codexu/note-gen/discussions">Discussions</a>
+</p>
 
-当前不提供官方安装包，也不承诺所有上游功能均适用。历史会话曾出现消息仍在而会话入口缺失的情况，已恢复数据并增加保护；历史事件的唯一根因尚未确认。
+<p>
+  <a href="https://github.com/codexu/note-gen/actions/workflows/release.yml">
+    <img alt="Release workflow" src="https://img.shields.io/github/actions/workflow/status/codexu/note-gen/release.yml?branch=dev&label=release&style=flat-square&logo=githubactions&logoColor=white">
+  </a>
+  <a href="https://github.com/codexu/note-gen/releases">
+    <img alt="Latest release" src="https://img.shields.io/github/v/release/codexu/note-gen?style=flat-square&color=155eef">
+  </a>
+  <a href="https://github.com/codexu/note-gen/stargazers">
+    <img alt="GitHub stars" src="https://img.shields.io/github/stars/codexu/note-gen?style=flat-square">
+  </a>
+  <a href="https://github.com/codexu/note-gen/blob/dev/LICENSE">
+    <img alt="License" src="https://img.shields.io/github/license/codexu/note-gen?style=flat-square&color=0f766e">
+  </a>
+</p>
 
-## 本地开发
+</div>
 
-需要 Node.js 24、pnpm 11。桌面端另需 Rust、Windows C++ 构建工具和 WebView2。其他平台继承了上游代码，尚未在本定制版验证。
+![NoteGen on desktop and mobile](https://s2.loli.net/2025/12/22/jlpEP2c6ogwHhIA.png)
 
-```sh
-pnpm install --frozen-lockfile
-pnpm exec tsc --noEmit
-pnpm build
-pnpm exec tauri dev
-```
+## ❤️ Sponsor
 
-仓库沿用上游 Rust 1.88.0 声明；本机成功构建使用 stable 1.99.1。Windows 如需使用已安装的 stable，可在当前 PowerShell 设置 `$env:RUSTUP_TOOLCHAIN='stable'`，不需要把个人工具链路径写进代码。
+| Name | Description |
+| --- | --- |
+| [SiliconFlow](https://cloud.siliconflow.cn/i/O2ciJeZw) | Provides model service support for the project. |
+| [AIHubMix](https://aihubmix.com/?aff=6rfO) | Sponsors model services for the project. |
+| [PackyCode](https://www.packyapi.ai/register?aff=NqBq) | Unified API access to leading AI models, with dedicated Codex and Claude Code routes. |
+| [Infistar.cc](https://www.infistar.cc/register?aff=G55F2Z5Q&ref_source=link) | OpenAI-compatible model services supporting NoteGen, with multimodal and knowledge base capabilities. |
 
-构建开发版可执行文件：
+## Capture without interrupting your thoughts
 
-```sh
-pnpm exec tauri build --debug --no-bundle
-```
+An idea may begin as a sentence, a voice recording, a screenshot, or a link you do not have time to read yet. You should not have to choose a title, folder, and structure before saving it.
 
-开发版可能附带控制台窗口。详细检查见 [开发和验证说明](project-docs/DEVELOPMENT.md)。
+NoteGen separates capturing from organizing.
 
-## 模型与数据
+Save information as it appears. Later, select the records that belong together and organize them into a structured Markdown note. You can then review the result, add your own thinking, and continue writing.
 
-API Key 由使用者在应用模型设置中填写，本仓库不提供模型服务或内置额度。普通对话不要求配置嵌入模型；嵌入模型用于语义索引等能力。
+The goal is not to let AI write everything for you. It is to make sure useful fragments do not disappear before you have time to turn them into something complete.
 
-文章和配置保存在本机应用数据目录。调用在线模型时，请求会发送所选上下文和写作偏好给配置的服务商；本机保存不代表所有推理都离线。不要提交密钥、配置导出、数据库、私人对话或日志。首次使用和更新前建议自行备份重要资料。
+## How it works
 
-## 许可
+1. **Capture what happened**
 
-思序是基于 NoteGen v0.39.2 的定制版，按 [GNU General Public License v3.0](LICENSE) 发布。
+   Save a thought, voice recording, screenshot, image, link, file, or todo while it is still fresh.
 
-- 上游版权：Copyright (C) 2025 codexu
-- 修改：Copyright (C) 2026 WUdlgit，修改内容见 [SIXU.md](SIXU.md)
-- 修改版源码：https://github.com/WUdlgit/sixu
-- 无担保：本程序按「现状」提供，不附带任何担保，详见 GPLv3 第 15、16 条
-- 分发二进制时，须同时按 GPLv3 提供对应源码
+2. **Choose the material**
 
-## 来源与协作方式
+   Filter records by tag, time, or type, then select the items that belong together.
 
-基于 NoteGen v0.39.2，上游基线提交：`325e9940ed785576d9963088afdca66d6593a6bb`。
+3. **Organize the records**
 
-本项目的需求定义、优先级和实际使用验收由维护者负责，代码实现与故障排查大量使用 Codex 协助。不同问题的源码检查、自动测试和实际使用验证分别记录，未验证部分不视为已完成。
+   Choose a template or describe what you want to write. NoteGen can organize the selected material into a summary, report, article, or another Markdown structure.
 
-上游原始说明保存在 [英文归档](UPSTREAM_README.md) 和 [中文归档](UPSTREAM_README.zh-CN.md)，其中的服务、下载和发行承诺属于上游。第三方源码及其许可证保留在对应目录。
+4. **Keep writing**
 
-欢迎通过本仓库 Issues 报告可复现问题。提交前请去除 API Key、私人文件路径和聊天内容。详见 [隐私与发布说明](project-docs/PRIVACY.md)。
+   Review the draft in the editor, change the structure, add details, and continue writing in your own words.
+
+## What this looks like in practice
+
+- Record parts of a meeting, add two screenshots, and organize them into meeting notes afterward.
+- Save links and reading fragments during the week, then organize them into a research note.
+- Filter recent records by tag and prepare a weekly report without searching through several apps.
+- Collect images and documents for a topic, then ask questions using those materials as context.
+
+## Built around Markdown files
+
+Your written notes remain ordinary Markdown files in the workspace you choose.
+
+You can edit them with NoteGen, open them with another Markdown editor, keep them in Git, or move them without exporting from a proprietary format. NoteGen adds recording, AI, search, and organization around those files instead of replacing them.
+
+The editor supports:
+
+- Tables, task lists, code blocks, math, diagrams, and document outlines
+- Markdown source mode and visual editing
+- Search and replace
+- Images, attachments, links, and file references
+- Export and printing tools
+- File history and workspace management
+
+## AI when it is useful
+
+NoteGen connects to the AI providers and models you configure. You can use different models for chat, writing, embeddings, image recognition, OCR, and audio.
+
+AI can help you:
+
+- Organize selected records into a structured note
+- Continue, shorten, expand, rewrite, or translate existing text
+- Ask questions about notes, records, images, and knowledge base content
+- Search local material before answering
+- Generate diagrams and charts from your notes
+- Work through longer tasks with Agent mode
+
+AI is part of the workflow, but the result remains editable. You decide what to keep.
+
+## Search and reuse your own material
+
+A note should remain useful after you finish writing it.
+
+NoteGen can build a searchable knowledge base from your files and combine semantic retrieval with local text search. You can use a note, a group of records, or the knowledge base as context in a conversation instead of copying everything into a new prompt.
+
+For advanced workflows, NoteGen also supports:
+
+- Vector indexing and hybrid retrieval
+- Configurable embedding and reranking models
+- Long-term memories and reusable prompts
+- MCP servers
+- Installable Skills
+- Agent tools for working with notes and files
+
+## More than a document editor
+
+NoteGen includes a canvas workspace for material that is easier to understand visually.
+
+You can create and edit:
+
+- Flowcharts
+- Mind maps
+- Timelines
+- Freehand drawings
+- Data charts
+- Diagrams generated from note content
+
+Canvas elements remain editable after they are created, including content suggested by AI.
+
+## Sync on your terms
+
+Notes are stored locally first. When you need them on another device, you can sync through services you already use.
+
+Supported options include:
+
+- GitHub
+- GitLab
+- Gitee
+- Gitea
+- S3-compatible storage
+- WebDAV
+
+You can also keep local backups without enabling cloud sync.
+
+## Download
+
+| Platform | Status | Download |
+| --- | --- | --- |
+| Windows | Beta | [Download for Windows](https://notegen.top/en/download) |
+| macOS | Beta | [Download for Apple Silicon or Intel](https://notegen.top/en/download) |
+| Linux | Beta | [AppImage, DEB, or RPM](https://notegen.top/en/download) |
+| Android | Alpha · ARM64 | [Download APK](https://notegen.top/en/download) |
+| iOS | Alpha | [Join TestFlight](https://testflight.apple.com/join/8KjFRTCq) |
+
+GitHub Releases are also available as a fallback mirror:
+
+[View the latest GitHub Release](https://github.com/codexu/note-gen/releases/latest)
+
+## Get started
+
+1. [Download NoteGen](https://notegen.top/en/download) for your platform.
+2. Choose a workspace for your Markdown files.
+3. Add your first record or create a note directly.
+4. Configure an AI provider when you want to use AI features.
+5. Read the [documentation](https://notegen.top/en/docs) for sync, knowledge base, MCP, Skills, and advanced settings.
+
+You do not need to configure every feature before writing your first note.
+
+## Related repositories
+
+| Repository | Purpose |
+| --- | --- |
+| [note-gen-docs](https://github.com/codexu/note-gen-docs) | Official website, bilingual documentation, and download pages. |
+| [note-gen-server](https://github.com/codexu/note-gen-server) | Sync service and account management, with support for self-hosting. |
+| [note-gen-clipper](https://github.com/codexu/note-gen-clipper) | Browser extension for saving selected text, images, and page links to NoteGen. |
+| [note-gen-plugin-sdk](https://github.com/codexu/note-gen-plugin-sdk) | TypeScript API, project scaffolding, CLI, and test tools for developing NoteGen plugins. |
+| [note-gen-plugins](https://github.com/codexu/note-gen-plugins) | Official plugin source code and plugin marketplace publishing tools. |
+
+## Contributing
+
+NoteGen is open source and contributions are welcome.
+
+Before opening a pull request, read the [contribution guide](https://notegen.top/en/docs/contributing).
+
+You can also:
+
+- [Report a bug](https://github.com/codexu/note-gen/issues/new/choose)
+- [Suggest an improvement](https://github.com/codexu/note-gen/issues/new/choose)
+- [Join a discussion](https://github.com/codexu/note-gen/discussions)
+- [Browse open pull requests](https://github.com/codexu/note-gen/pulls)
+
+## Contributors
+
+<a href="https://github.com/codexu/note-gen/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=codexu/note-gen" alt="NoteGen contributors">
+</a>
+
+Thanks to everyone who has reported a problem, proposed an idea, improved a translation, written documentation, or contributed code.
+
+## Recognition
+
+<p>
+  <a href="https://trendshift.io/repositories/12784">
+    <img src="https://trendshift.io/api/badge/repositories/12784" alt="NoteGen on Trendshift" width="250">
+  </a>
+  <a href="https://hellogithub.com/repository/0163cb946dca44cc8905dbe34c2c987b">
+    <img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=0163cb946dca44cc8905dbe34c2c987b&claim_uid=YJ39kIMBz1TGAvc" alt="Featured by HelloGitHub" width="250">
+  </a>
+  <a href="https://www.producthunt.com/products/notegen-2">
+    <img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=956348&theme=light&t=1749194675492" alt="NoteGen on Product Hunt" width="250">
+  </a>
+</p>
+
+## Acknowledgements
+
+NoteGen is tested with BrowserStack.
+
+We also appreciate the service support provided by:
+
+- [Qiniu](https://www.qiniu.com/products/ai-token-api?utm_source=NoteGen)
+- [302.AI](https://share.302.ai/jfFrIP)
+- [ShengSuanYun](https://www.shengsuanyun.com/?from=CH_KAFLGC9O)
+- [Gitee AI](https://ai.gitee.com/)
+- [Netlify](https://www.netlify.com)
+- [Skywork](https://skywork.ai/p/bY47ky)
+
+## License
+
+Sixu is a customized version of [NoteGen](https://github.com/codexu/note-gen) v0.39.2 and is released under the [GNU General Public License v3.0](./LICENSE), like the upstream project.
+
+- Upstream copyright: Copyright (C) 2025 codexu
+- Modifications: Copyright (C) 2026 WUdlgit. What changed is documented in [SIXU.md](./SIXU.md)
+- Modified source: https://github.com/WUdlgit/sixu
+- No warranty: the program is provided "as is", without any warranty, as stated in GPLv3 sections 15 and 16
+- If you distribute a binary, you must also make the corresponding source available under GPLv3

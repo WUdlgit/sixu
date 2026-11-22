@@ -1,0 +1,21 @@
+/* Column readability wins over squeezing a table into a conversation sidebar. */
+.readable-markdown-table th,
+.readable-markdown-table td {
+  min-width: 8rem;
+  max-width: 32rem;
+  padding: 0.65rem 0.9rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  border-bottom: 1px solid var(--border);
+}
+
+.readable-markdown-table th {
+  white-space: normal;
+  background: var(--muted);
+  text-align: start;
+}
+
+.readable-markdown-table tbody tr:last-child td {
+  border-bottom: 0;
+}

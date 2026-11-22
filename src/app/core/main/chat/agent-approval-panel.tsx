@@ -53,20 +53,7 @@ function formatRiskBytes(value: number) {
   return `${Math.ceil(value / (1024 * 1024))} MB`
 }
 
-export function AgentApprovalPanel({
-  pendingConfirmation,
-  onConfirm,
-  onCancel,
-  readOnly = false,
-  embedded = false,
-}: AgentApprovalPanelProps) {
-  const t = useTranslations()
-  const [expanded, setExpanded] = React.useState(false)
-
-  React.useEffect(() => {
-    setExpanded(false)
-  }, [pendingConfirmation?.id, pendingConfirmation?.toolName, pendingConfirmation?.params])
-
+function useEditorDiffPreview(pendingConfirmation: PendingAgentConfirmation | undefined, readOnly = false) {
   React.useEffect(() => {
     if (readOnly) return
     if (
@@ -89,6 +76,42 @@ export function AgentApprovalPanel({
       emitter.emit("editor-agent-diff-clear")
     }
   }, [pendingConfirmation, readOnly])
+}
+
+// Keep the author's edit decision beside the reply even when the editor is out of view.
+export function WritingEditConfirmation({pendingConfirmation, onConfirm, onCancel}: AgentApprovalPanelProps) {
+  useEditorDiffPreview(pendingConfirmation)
+  if (!pendingConfirmation) return null
+  return <section aria-label="正文修改对照" className="space-y-2 rounded-md border p-3">
+    <p>将这处修改应用到正文？</p>
+    <details><summary>查看原文与修改稿</summary>
+      <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words">
+        <p>原文</p><del>{pendingConfirmation.originalContent}</del>
+        <p>修改稿</p><ins>{pendingConfirmation.modifiedContent}</ins>
+      </div>
+    </details>
+    <div className="flex gap-2">
+      <Button size="sm" onClick={() => onConfirm?.('once')}>采用修改</Button>
+      <Button size="sm" variant="outline" onClick={onCancel}>保留原文</Button>
+    </div>
+  </section>
+}
+
+export function AgentApprovalPanel({
+  pendingConfirmation,
+  onConfirm,
+  onCancel,
+  readOnly = false,
+  embedded = false,
+}: AgentApprovalPanelProps) {
+  const t = useTranslations()
+  const [expanded, setExpanded] = React.useState(false)
+
+  React.useEffect(() => {
+    setExpanded(false)
+  }, [pendingConfirmation?.id, pendingConfirmation?.toolName, pendingConfirmation?.params])
+
+  useEditorDiffPreview(pendingConfirmation, readOnly)
 
   React.useEffect(() => {
     if (readOnly) return

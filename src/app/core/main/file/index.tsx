@@ -12,8 +12,8 @@ import { useTranslations } from 'next-intl'
 import { toast } from '@/hooks/use-toast'
 import { pasteIntoFolder } from './folder-item/paste-into-folder'
 import { useShallow } from 'zustand/react/shallow'
-import { useWorkspaceFileWatcher } from './use-workspace-file-watcher'
 import useSettingStore from '@/stores/setting'
+import { useSidebarStore } from '@/stores/sidebar'
 import { getWritingAssetsFolderName } from '@/lib/writing-assets-path'
 import { filterFileTreeByVisibility } from './file-tree-model'
 import { useFileDeletion } from './use-file-deletion'
@@ -254,32 +254,8 @@ function useFileManagerShortcuts() {
 }
 
 export function FileSidebar() {
-  useWorkspaceFileWatcher()
-  const {
-    initCollapsibleList,
-    initSortSettings,
-    initShowCloudFiles,
-    initShowAssetsFolders,
-    initSyncStaticAssets,
-    initShowKnowledgeBaseStatus,
-  } = useArticleStore(useShallow((state) => ({
-    initCollapsibleList: state.initCollapsibleList,
-    initSortSettings: state.initSortSettings,
-    initShowCloudFiles: state.initShowCloudFiles,
-    initShowAssetsFolders: state.initShowAssetsFolders,
-    initSyncStaticAssets: state.initSyncStaticAssets,
-    initShowKnowledgeBaseStatus: state.initShowKnowledgeBaseStatus,
-  })))
   const { sidebarRef, focusSidebar } = useFileManagerShortcuts()
-
-  useEffect(() => {
-    initCollapsibleList()
-    initSortSettings()
-    initShowCloudFiles()
-    initShowAssetsFolders()
-    initSyncStaticAssets()
-    initShowKnowledgeBaseStatus()
-  }, [])
+  const articleCreationRequest = useSidebarStore(state => state.articleCreationRequest)
 
   return (
     <div
@@ -289,7 +265,7 @@ export function FileSidebar() {
       tabIndex={-1}
     >
       <div className="min-h-0 flex-1 overflow-hidden">
-        <FileManager focusSidebar={focusSidebar} showSearch={false} />
+        <FileManager key={articleCreationRequest} focusSidebar={focusSidebar} showSearch={false} />
       </div>
     </div>
   )

@@ -358,7 +358,7 @@ export function WebClipperBridge() {
             const { connection, clip } = readClipPayload(request.payload)
             const tags = await getTags()
             if (!tags.some(tag => tag.id === clip.tagId)) {
-              throw { code: 'invalid-tag', message: 'The selected NoteGen tag no longer exists' } satisfies BridgeError
+              throw { code: 'invalid-tag', message: 'The selected Sixu tag no longer exists' } satisfies BridgeError
             }
             const selection = clip.mode === 'selection'
               ? await saveSelectionRecords(connection, clip)

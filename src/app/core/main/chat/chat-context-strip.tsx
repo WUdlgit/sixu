@@ -12,7 +12,6 @@ import {
   Gauge,
   LockKeyhole,
   LockKeyholeOpen,
-  Package,
   Palette,
   Radar,
   TextSelect,
@@ -26,7 +25,6 @@ import { Button } from "@/components/ui/button"
 import { isLinkedFolder, type LinkedResource } from "@/lib/files"
 import type { PendingQuote } from "@/stores/chat"
 import type { CanvasSelectionContext } from "@/types/canvas"
-import type { SkillMetadata } from "@/lib/skills/types"
 import type { MarkdownFile } from "@/lib/files"
 import type { Mark } from "@/db/marks"
 import {
@@ -53,7 +51,6 @@ export const getLinkedResourceContextKey = (resource: LinkedResource) => `resour
 export const getBrowserContextKey = (tabId: string, url: string) => `browser:${tabId}:${url}`
 export const getQuoteContextKey = (quote: PendingQuote) => `quote:${quote.articlePath}:${quote.from}:${quote.to}:${quote.quote}`
 export const getCanvasSelectionContextKey = (context: CanvasSelectionContext) => `canvas-selection:${context.canvasId}`
-export const getSkillContextKey = (skillId: string) => `skill:${skillId}`
 
 interface ChatContextStripProps {
   linkedResource: LinkedResource | null
@@ -61,14 +58,12 @@ interface ChatContextStripProps {
   browserPages: { tabId: string; title: string; url: string }[]
   quoteData: PendingQuote | null
   canvasContext: CanvasSelectionContext | null
-  selectedSkills: SkillMetadata[]
   mentionedContexts: MentionedContext[]
   onRemoveLinkedResource: () => void
   onRemoveActiveTabContext: (key: string) => void
   onRemoveBrowserPage: (key: string) => void
   onRemoveQuote: () => void
   onRemoveCanvas: () => void
-  onRemoveSkill: (skillId: string) => void
   onRemoveMentionedContext: (key: string) => void
   lockedKeys: string[]
   onToggleLock: (key: string) => void
@@ -257,14 +252,12 @@ export function ChatContextStrip({
   browserPages,
   quoteData,
   canvasContext,
-  selectedSkills,
   mentionedContexts,
   onRemoveLinkedResource,
   onRemoveActiveTabContext,
   onRemoveBrowserPage,
   onRemoveQuote,
   onRemoveCanvas,
-  onRemoveSkill,
   onRemoveMentionedContext,
   lockedKeys,
   onToggleLock,
@@ -276,7 +269,6 @@ export function ChatContextStrip({
     && browserPages.length === 0
     && !quoteData
     && !canvasContext
-    && selectedSkills.length === 0
     && mentionedContexts.length === 0
   ) return null
 
@@ -340,17 +332,6 @@ export function ChatContextStrip({
           />
         )
       })}
-      {selectedSkills.map(skill => (
-        <ContextBadge
-          key={skill.id}
-          icon={<Package />}
-          label={skill.name}
-          contextKey={getSkillContextKey(skill.id)}
-          locked={locked.has(getSkillContextKey(skill.id))}
-          onToggleLock={onToggleLock}
-          onRemove={() => onRemoveSkill(skill.id)}
-        />
-      ))}
     </div>
   )
 }

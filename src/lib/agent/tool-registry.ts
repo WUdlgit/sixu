@@ -1200,7 +1200,7 @@ function buildSkillLoadTool(): AgentTool {
 
       const runtime = await getSkillRuntimeContext(skillId, undefined, false, executionContext.workspaceIdentity)
       const hostInstructions = [
-        'NoteGen host execution environment (the original Skill instructions below are unchanged):',
+        'Sixu host execution environment (the original Skill instructions below are unchanged):',
         isMobileDevice()
           ? 'This mobile host supports Skill instructions and text resources, but cannot run local Python/Node/Bash or install local dependencies. Do not call runtime or environment tools here.'
           : 'This desktop host can run approved local Skill code with installed runtimes.',
@@ -1343,7 +1343,7 @@ function buildSkillInstallPackageTool(): AgentTool {
   return {
     name: 'skill_install_package',
     title: '安装 Skill 包',
-    description: 'Atomically install a package that already passed skill_validate_package. This writes to NoteGen Skills, backs up an explicitly replaced version, reloads Skills, and requires write approval according to the current permission mode.',
+    description: 'Atomically install a package that already passed skill_validate_package. This writes to Sixu Skills, backs up an explicitly replaced version, reloads Skills, and requires write approval according to the current permission mode.',
     category: 'skill',
     risk: 'skill-install',
     inputSchema: SKILL_PACKAGE_SCHEMA,
@@ -2012,7 +2012,7 @@ function buildTools(): AgentTool[] {
     adaptLegacyTool({
       name: 'note_list_files',
       title: '列出笔记文件',
-      description: 'List Markdown files in the NoteGen workspace. Never use this tool to inspect a user-selected folder attachment; use attachment_list for attachments.',
+      description: 'List Markdown files in the Sixu workspace. Never use this tool to inspect a user-selected folder attachment; use attachment_list for attachments.',
       category: 'note',
       risk: 'read',
       legacy: listMarkdownFilesTool,
@@ -2028,7 +2028,7 @@ function buildTools(): AgentTool[] {
     adaptLegacyTool({
       name: 'note_read_file',
       title: '读取笔记文件',
-      description: 'Read a text-based NoteGen workspace file only when its canonical workspace-relative path is already known. For knowledge discovery and evidence reading, use knowledge_search and knowledge_read_sources. Never use this tool for a user-selected attachment; use attachment_read with its attachment ID.',
+      description: 'Read a text-based Sixu workspace file only when its canonical workspace-relative path is already known. For knowledge discovery and evidence reading, use knowledge_search and knowledge_read_sources. Never use this tool for a user-selected attachment; use attachment_read with its attachment ID.',
       category: 'note',
       risk: 'read',
       legacy: readMarkdownFileTool,
@@ -2037,7 +2037,7 @@ function buildTools(): AgentTool[] {
     adaptLegacyTool({
       name: 'note_open_file',
       title: '打开笔记文件',
-      description: 'Open an existing NoteGen workspace note in the editor only when the user explicitly asks to open or switch to that note. Never use this tool to inspect, read, summarize, or analyze a user-selected attachment; use attachment_read for attachments.',
+      description: 'Open an existing Sixu workspace note in the editor only when the user explicitly asks to open or switch to that note. Never use this tool to inspect, read, summarize, or analyze a user-selected attachment; use attachment_read for attachments.',
       category: 'note',
       risk: 'read',
       legacy: openMarkdownFileTool,

@@ -1,0 +1,8 @@
+.sixu-conversation-rename:modal {
+  overscroll-behavior: contain;
+}
+
+.sixu-conversation-rename::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

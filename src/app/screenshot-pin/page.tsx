@@ -181,7 +181,7 @@ export default function ScreenshotPinPage() {
         try { await writeImage(image) } finally { await image.close() }
         if (mountedRef.current) setCopied(true)
       } else {
-        const filename = `NoteGen-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
+        const filename = `Sixu-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
         const path = await save({ defaultPath: filename, filters: [{ name: 'PNG', extensions: ['png'] }] })
         if (path) await writeFile(path, png)
       }

@@ -176,7 +176,7 @@ export function SelfHostedSync() {
       let connectedProfileId: string
       let connectedServerUrl: string
       if (mode === 'browser') {
-        const profile = await connectWithBrowser({ serverUrl: connectionUrl, deviceName: 'NoteGen', confirmedInstanceId: confirmation?.instanceId })
+        const profile = await connectWithBrowser({ serverUrl: connectionUrl, deviceName: 'Sixu', confirmedInstanceId: confirmation?.instanceId })
         connectedProfileId = profile.id
         connectedServerUrl = profile.serverUrl
         await persistServerUrlDraft(profile.serverUrl)
@@ -185,7 +185,7 @@ export function SelfHostedSync() {
           serverUrl: connectionUrl, login, password,
           confirmedInstanceId: confirmation?.instanceId,
           ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
-          deviceName: 'NoteGen',
+          deviceName: 'Sixu',
         })
         connectedProfileId = profile.id
         connectedServerUrl = profile.serverUrl

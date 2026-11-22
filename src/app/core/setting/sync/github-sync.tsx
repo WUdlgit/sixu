@@ -8,7 +8,7 @@ const GITHUB_CONFIG = {
   tokenKey: 'accessToken',
   tokenLabel: 'Github Access Token',
   tokenDesc: '',
-  tokenUrl: 'https://github.com/settings/personal-access-tokens/new?name=NoteGen&description=NoteGen+sync&expires_in=none&contents=write&administration=write',
+  tokenUrl: 'https://github.com/settings/personal-access-tokens/new?name=Sixu&description=Sixu+sync&expires_in=none&contents=write&administration=write',
   tokenUrlText: '',
 }
 

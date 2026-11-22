@@ -39,6 +39,8 @@ pub fn setup_editor_menu(app: &AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 
     let menu = Menu::default(app)?;
+    let native_quit_text = PredefinedMenuItem::quit(app, None)?.text()?;
+    let quit = MenuItem::with_id(app, "sixu-quit", &native_quit_text, true, Some("CommandOrControl+Q"))?;
     let native_close_text = PredefinedMenuItem::close_window(app, None)?.text()?;
     let native_undo_text = PredefinedMenuItem::undo(app, None)?.text()?;
     let native_redo_text = PredefinedMenuItem::redo(app, None)?.text()?;
@@ -76,6 +78,11 @@ pub fn setup_editor_menu(app: &AppHandle) -> tauri::Result<()> {
                 continue;
             };
             let text = predefined.text()?;
+            if text == native_quit_text {
+                submenu.remove(predefined)?;
+                submenu.insert(&quit, index)?;
+                continue;
+            }
             if text == native_undo_text {
                 submenu.remove(predefined)?;
                 submenu.insert(&undo, index)?;
@@ -100,6 +107,15 @@ pub fn setup_editor_menu(app: &AppHandle) -> tauri::Result<()> {
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
         let id = event.id().as_ref();
+        if id == "sixu-quit" {
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.show();
+                let _ = main.unminimize();
+                let _ = main.set_focus();
+                let _ = main.emit("sixu-quit-requested", ());
+            }
+            return;
+        }
         if !matches!(id, "close-editor-tab" | "editor-undo" | "editor-redo") {
             return;
         }
@@ -146,7 +162,7 @@ fn handle_window_event(
     match get_close_behavior(app_handle).as_str() {
         "quit" => {
             api.prevent_close();
-            app_handle.exit(0);
+            let _ = window.emit("sixu-quit-requested", ());
         }
         "ask" => {
             api.prevent_close();

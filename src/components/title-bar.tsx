@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { platform } from '@tauri-apps/plugin-os'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { UnlistenFn } from '@tauri-apps/api/event'
@@ -8,6 +9,7 @@ import { isMobileDevice } from '@/lib/check'
 import { Settings, Minus, Square, Copy, X, PanelLeft, PanelRight, SquarePen, Cog } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useSidebarStore } from '@/stores/sidebar'
+import { useWorkspacePanels } from '@/hooks/use-workspace-panels'
 import { PluginTitleBar } from './plugins/plugin-title-bar'
 import { PinToggle } from './pin-toggle'
 import AppStatus from './app-status'
@@ -42,11 +44,13 @@ import { useSettingsDialogStore } from '@/stores/settings-dialog'
 type Platform = 'macos' | 'windows' | 'linux' | 'unknown'
 
 export function TitleBar() {
+  const pathname = usePathname()
   const [currentPlatform, setCurrentPlatform] = useState<Platform>('unknown')
   const [isMobile, setIsMobile] = useState(true)
   const [isMaximized, setIsMaximized] = useState(false)
   const { open: settingsOpen, openSettings, closeSettings } = useSettingsDialogStore()
-  const { leftSidebarVisible, centerPanelVisible, rightSidebarVisible, toggleLeftSidebar, toggleCenterPanel, toggleRightSidebar } = useSidebarStore()
+  const { toggleLeftSidebar, toggleCenterPanel, toggleRightSidebar } = useSidebarStore()
+  const { left: leftSidebarVisible, center: centerPanelVisible, right: rightSidebarVisible } = useWorkspacePanels()
   
   // 检查关闭面板后是否会导致"仅左"状态或无面板状态
   const wouldCauseLeftOnly = (currentVisible: boolean, panel: 'left' | 'center' | 'right') => {
@@ -199,6 +203,14 @@ export function TitleBar() {
   // Windows/Linux: 控制按钮在右侧，拖拽区域需要避开
   const isMacOS = currentPlatform === 'macos'
 
+  if (pathname === '/core/main') return <div className="sixu-native-titlebar fixed right-0 top-0 z-40 flex h-9 items-center justify-between select-none" data-tauri-drag-region>
+    <div className="flex items-center"><PinToggle />{!isMacOS && <>
+      <Button variant="ghost" size="icon" className="h-9 w-11 rounded-none" aria-label="最小化窗口" onClick={handleMinimize}><Minus className="size-4" /></Button>
+      <Button variant="ghost" size="icon" className="h-9 w-11 rounded-none" aria-label={isMaximized ? '还原窗口' : '最大化窗口'} onClick={handleMaximize}>{isMaximized ? <Copy className="size-4" /> : <Square className="size-4" />}</Button>
+      <Button variant="ghost" size="icon" className="h-9 w-11 rounded-none hover:bg-destructive hover:text-destructive-foreground" aria-label="关闭窗口" onClick={handleClose}><X className="size-4" /></Button>
+    </>}</div>
+  </div>
+
   return (
     <TooltipProvider>
       <div
@@ -210,7 +222,7 @@ export function TitleBar() {
         data-tauri-drag-region
       >
         {/* 左侧记录工具栏按钮 */}
-        <div id="onboarding-target-record-toolbar" className="flex items-center gap-0.5 px-2 shrink-0" data-tauri-drag-region="false">
+        <div className="flex items-center gap-0.5 px-2 shrink-0" data-tauri-drag-region="false">
           <TooltipProvider>
             <DndContext
               sensors={sensors}
@@ -301,9 +313,11 @@ export function TitleBar() {
                 variant="ghost"
                 size="icon"
                 className={`h-8 w-8 ${wouldCauseLeftOnly(centerPanelVisible, 'center') ? 'cursor-not-allowed opacity-50' : ''}`}
+                aria-label={centerPanelVisible ? t('navigation.hideCenterPanel') : t('navigation.showCenterPanel')}
+                aria-pressed={centerPanelVisible}
                 onClick={() => {
                   if (!wouldCauseLeftOnly(centerPanelVisible, 'center')) {
-                    toggleCenterPanel()
+                    void toggleCenterPanel()
                   }
                 }}
               >

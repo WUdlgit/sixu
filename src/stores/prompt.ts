@@ -1,6 +1,6 @@
 import { Store } from '@tauri-apps/plugin-store'
 import { create } from 'zustand'
-import { SIXU_WRITING_GUIDANCE } from '@/lib/sixu/writing'
+import { stripLegacyGuidanceFromDefaultPrompt } from '@/lib/sixu/writing'
 
 export interface Prompt {
   id: string
@@ -22,11 +22,13 @@ interface PromptState {
 }
 
 const usePromptStore = create<PromptState>((set, get) => ({
+  // The writing boundaries are injected on every request by lib/sixu/profile,
+  // so the default prompt stays empty instead of repeating them.
   promptList: [
     {
       id: '0',
       title: '思序写作伙伴',
-      content: SIXU_WRITING_GUIDANCE,
+      content: '',
       isDefault: true
     }
   ],
@@ -34,16 +36,15 @@ const usePromptStore = create<PromptState>((set, get) => ({
   
   initPromptData: async () => {
     const store = await Store.load('store.json');
-    const promptList = await store.get<Prompt[]>('promptList');
-    if (promptList) {
-      set({ promptList });
-    } else {
-      // 如果不存在，设置默认
-      const defaultPromptList = get().promptList;
-      await store.set('promptList', defaultPromptList);
+    const stored = await store.get<unknown>('promptList');
+    const storedPromptList = Array.isArray(stored) ? stored as Prompt[] : null;
+    const promptList = storedPromptList
+      ? stripLegacyGuidanceFromDefaultPrompt(storedPromptList)
+      : get().promptList;
+    if (stored == null || (storedPromptList && promptList !== storedPromptList)) {
+      await store.set('promptList', promptList);
     }
-    
-    // 设置当前使用的prompt
+    set({ promptList });
     const currentPromptId = await store.get<string>('currentPromptId');
     if (currentPromptId) {
       const prompt = get().promptList.find(item => item.id === currentPromptId);

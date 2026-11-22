@@ -32,7 +32,7 @@ const definitions = {
     slots: ['default'], description: 'Borderless content by default (plain). Use outlined only for a meaningful standalone card. Use Heading and Stack for ordinary sections; avoid nested card frames.',
   },
   Text: { props: z.strictObject({ text: z.string().max(6_000) }), description: 'Read-only plain text.' },
-  Markdown: { props: z.strictObject({ text: z.string().max(12_000) }), description: 'Read-only Markdown rendered with the existing NoteGen renderer.' },
+  Markdown: { props: z.strictObject({ text: z.string().max(12_000) }), description: 'Read-only Markdown rendered with the existing Sixu renderer.' },
   Heading: {
     props: z.strictObject({ text: nonBlank(200), level: z.number().int().min(2).max(4).optional(), icon }),
     description: 'A reply heading at level 2, 3 or 4; defaults to level 3.',
@@ -58,7 +58,7 @@ const definitions = {
   Accordion: { props: z.strictObject({ items: z.array(panel).min(1).max(12), defaultOpen: z.array(z.number().int().min(0).max(11)).max(12).optional() }), description: 'Expandable sections; each item has title, Markdown content and optional icon. defaultOpen contains zero-based item indices.' },
   Tabs: { props: z.strictObject({ items: z.array(panel).min(1).max(12), defaultIndex: z.number().int().min(0).max(11).optional() }), description: 'Switch between related views. Each item has title, Markdown content and optional icon. defaultIndex is zero-based.' },
   Math: { props: z.strictObject({ latex: nonBlank(12_000), displayMode: z.boolean().optional(), label: shortText.optional() }), description: 'KaTeX formula. Pass raw LaTeX without dollar delimiters; JSON backslashes must be escaped. Defaults to block display.' },
-  CodeBlock: { props: z.strictObject({ code: nonBlank(16_000), language: z.string().regex(/^[a-zA-Z0-9_+-]{1,40}$/).optional(), title: shortText.optional() }), description: 'Syntax-highlighted code with the existing NoteGen copy control. No Markdown fences in code.' },
+  CodeBlock: { props: z.strictObject({ code: nonBlank(16_000), language: z.string().regex(/^[a-zA-Z0-9_+-]{1,40}$/).optional(), title: shortText.optional() }), description: 'Syntax-highlighted code with the existing Sixu copy control. No Markdown fences in code.' },
   Quote: { props: z.strictObject({ text: nonBlank(6_000), attribution: shortText.optional(), sourceKey: reference.optional() }), description: 'An exact quotation with optional attribution and a real knowledge source key.' },
   Sources: { props: z.strictObject({ title: shortText.optional(), items: z.array(z.strictObject({ sourceKey: reference, label: nonBlank(200) })).min(1).max(30) }), description: 'Actual cited knowledge sources. Use sourceKey returned by knowledge tools; labels are descriptive, not invented source IDs.' },
   Image: { props: z.strictObject({ src: nonBlank(4_000), alt: nonBlank(500), caption: shortText.optional() }), description: 'Image from an HTTPS URL or an exact runtime-scanned image artifact path. Never use arbitrary local paths or data URLs.' },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildWritingPrompt, DEFAULT_WRITING_PROFILE, normalizeWritingProfile } from '../src/lib/sixu/writing.ts'
+import { buildWritingPrompt, DEFAULT_WRITING_PROFILE, normalizeWritingProfile, SIXU_WRITING_GUIDANCE, stripLegacyGuidanceFromDefaultPrompt } from '../src/lib/sixu/writing.ts'
 
 test('未选题时，大纲操作不能假定用户已选题', () => {
   const prompt = buildWritingPrompt('outline', '   ', DEFAULT_WRITING_PROFILE)
@@ -32,4 +32,47 @@ test('旧的或部分偏好可读取；用户主动清空的字段不被默认�
   assert.equal(profile.style, '')
   assert.equal(profile.direction, '读书')
   assert.equal(profile.sample, '')
+})
+
+test('旧的默认提示词里存了写作边界时，迁移只清空默认项，不重写用户自己的提示词', () => {
+  const legacy = [
+    { id: '0', title: '思序写作伙伴', content: SIXU_WRITING_GUIDANCE, isDefault: true },
+    { id: '1', title: '我的提示词', content: '先问我素材够不够。' },
+  ]
+  const migrated = stripLegacyGuidanceFromDefaultPrompt(legacy)
+  assert.equal(migrated[0].content, '')
+  assert.equal(migrated[1].content, '先问我素材够不够。')
+
+  const custom = [{ id: '0', title: '思序写作伙伴', content: '我改过的提示词', isDefault: true }]
+  assert.equal(stripLegacyGuidanceFromDefaultPrompt(custom), custom)
+
+  const copy = [
+    { id: '0', title: '思序写作伙伴', content: '', isDefault: true },
+    { id: '1', title: '边界副本', content: SIXU_WRITING_GUIDANCE },
+  ]
+  assert.equal(stripLegacyGuidanceFromDefaultPrompt(copy), copy)
+})
+import { readFileSync } from 'node:fs'
+import { transformSync } from 'esbuild'
+import * as systemPrompt from '../src/lib/ai/system-prompt.ts'
+
+test('实际组装的写作提示保留选区、偏好和来源边界，旧工具设置不再注入编程说明', () => {
+  const source = readFileSync(new URL('../src/lib/agent/prompt-assembler.ts', import.meta.url), 'utf8')
+  const compiled = transformSync(source, { loader:'ts', format:'cjs' }).code
+  const mod = { exports:{} }
+  const modules = {
+    '@/lib/ai/system-prompt':systemPrompt,
+    '@/lib/ai/token-counter':{ estimateTokens:text => text.length },
+  }
+  new Function('require','module','exports',compiled)(name => {
+    assert.ok(name in modules, name)
+    return modules[name]
+  },mod,mod.exports)
+  const context = {
+    currentQuote:{fileName:'稿件.md',articlePath:'稿件.md',from:3,to:7,startLine:1,endLine:1,fullContent:'采访原话'},
+    availableSkills:[{id:'retired-skill',name:'旧脚本'}],selectedSkills:['retired-skill'],selectedMcpServerIds:['old-service'],
+  }
+  const prompt = new mod.exports.AgentPromptAssembler().assemble(context,[],'写作偏好：先提出反例','作者保存的线索')
+  for (const text of ['先聊再写','明确要求联网','采访原话','先提出反例','作者保存的线索','editor_replace_range']) assert.ok(prompt.includes(text),text)
+  assert.doesNotMatch(prompt,/retired-skill|old-service|skill_run_code|mcp_call_tool|NoteGen Agent/)
 })

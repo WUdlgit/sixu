@@ -153,7 +153,7 @@ export function BackupSettings() {
       multiple: false,
       directory: false,
       title: t('restore.chooseTitle'),
-      filters: [{ name: 'NoteGen Backup', extensions: ['ngbackup'] }],
+      filters: [{ name: 'Sixu Backup', extensions: ['ngbackup'] }],
     })
     if (typeof selected === 'string') setRestoreTarget(selected)
   }

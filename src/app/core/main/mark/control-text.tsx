@@ -25,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { insertMark } from "@/db/marks"
 import useTagStore from "@/stores/tag"
 import { CopySlash } from "lucide-react"
-import { useEffect, useState, useCallback, useRef } from "react"
+import { useEffect, useState, useCallback, useRef, type ReactElement, type KeyboardEvent } from "react"
 import emitter from "@/lib/emitter"
 import { useIsMobile } from '@/hooks/use-mobile'
 import { isMobileDevice as checkIsMobileDevice } from '@/lib/check'
@@ -37,14 +37,16 @@ import { useRecordCompletion } from './use-record-completion'
 import useSettingStore from '@/stores/setting'
 import { getRecordSaveTagIdFromTags } from '@/lib/record-save-target'
 
-export function ControlText() {
+export function ControlText({ trigger, onSaved }: { trigger?: ReactElement; onSaved?: (markId: number) => Promise<void> } = {}) {
+  const listenForShortcuts = !trigger
   const t = useTranslations();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('')
+  const savingRef = useRef(false)
+  const [saving, setSaving] = useState(false)
   const [creatingTag, setCreatingTag] = useState(false)
   const [autoReadClipboard, setAutoReadClipboard] = useState(true)
   const isMobile = useIsMobile() || checkIsMobileDevice()
-  const onboardingPrefillRef = useRef<string | null>(null)
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null)
   const completeRecord = useRecordCompletion()
 
@@ -94,11 +96,6 @@ export function ControlText() {
 
   // 检查剪贴板中的文本
   const checkClipboard = useCallback(async () => {
-    if (onboardingPrefillRef.current) {
-      setText(onboardingPrefillRef.current)
-      return
-    }
-
     // 只有启用自动读取时才检查剪贴板
     if (!autoReadClipboard) {
       return
@@ -118,8 +115,8 @@ export function ControlText() {
   }, [autoReadClipboard])
 
   async function handleSuccess() {
-    if (creatingTag) return
-    const resetText = text.replace(/'/g, '').trim()
+    if (creatingTag || savingRef.current) return
+    const resetText = text.trim()
 
     if (!resetText) {
       toast({
@@ -130,6 +127,8 @@ export function ControlText() {
       return
     }
 
+    savingRef.current = true
+    setSaving(true)
     try {
       const store = await Store.load('store.json')
       await store.set('currentTagId', selectedTagId)
@@ -137,17 +136,24 @@ export function ControlText() {
 
       const result = await insertMark({ tagId: selectedTagId, type: 'text', desc: resetText, content: resetText })
       const markId = Number(result.lastInsertId || 0) || null
-      emitter.emit('onboarding-step-complete', { step: 'create-record' })
-      emitter.emit('onboarding-record-prefill-changed', {})
 
+      setText('')
+      setOpen(false)
+      if (onSaved) {
+        try {
+          if (!markId) throw new Error('Missing saved material')
+          await onSaved(markId)
+        } catch {
+          toast({ title: '材料已保存到素材库，未能加入项目共享素材。', description: '可以从项目共享素材中重新关联。', variant: 'destructive' })
+        }
+      }
       await completeRecord({
+        background: Boolean(onSaved),
         markId,
         tagId: selectedTagId,
         typeLabel: t('record.mark.type.text'),
       })
 
-      setText('')
-      setOpen(false)
     } catch (error) {
       console.error('Failed to save text record:', error)
       toast({
@@ -155,18 +161,26 @@ export function ControlText() {
         description: error instanceof Error ? error.message : t('common.error'),
         variant: 'destructive',
       })
+    } finally {
+      savingRef.current = false
+      setSaving(false)
     }
   }
 
+  function saveWithKeyboard(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    void handleSuccess()
+  }
+
   const handleOpen = useCallback(async (payload?: { prefillText?: string }) => {
-    if (payload?.prefillText) {
-      onboardingPrefillRef.current = payload.prefillText
-    }
     setOpen(true)
-    await checkClipboard()
+    if (payload?.prefillText) setText(payload.prefillText)
+    else await checkClipboard()
   }, [checkClipboard])
 
   const handleOpenChange = useCallback(async (open: boolean) => {
+    if (savingRef.current) return
     setOpen(open)
     if (open) {
       await checkClipboard()
@@ -219,29 +233,25 @@ export function ControlText() {
   }, [])
 
   useEffect(() => {
-    const handleOnboardingPrefillChange = (payload?: { prefillText?: string }) => {
-      onboardingPrefillRef.current = payload?.prefillText || null
-    }
+    if (!listenForShortcuts) return
     const handleShortcutOpen = () => {
       void handleOpen()
     }
 
     emitter.on('quickRecordTextHandler', handleOpen)
     emitter.on('toolbar-shortcut-text', handleShortcutOpen)
-    emitter.on('onboarding-record-prefill-changed', handleOnboardingPrefillChange)
     return () => {
       emitter.off('quickRecordTextHandler', handleOpen)
       emitter.off('toolbar-shortcut-text', handleShortcutOpen)
-      emitter.off('onboarding-record-prefill-changed', handleOnboardingPrefillChange)
     }
-  }, [handleOpen])
+  }, [handleOpen, listenForShortcuts])
 
   return (
     <>
       {isMobile ? (
         <Drawer open={open} onOpenChange={handleOpenChange} onAnimationEnd={handleDrawerAnimationEnd}>
           <DrawerTrigger asChild>
-            <TooltipButton buttonId="onboarding-target-record-text" icon={<CopySlash />} tooltipText={t('record.mark.type.text')} />
+            {trigger ?? <TooltipButton icon={<CopySlash />} tooltipText={t('record.mark.type.text')} />}
           </DrawerTrigger>
           <DrawerContent onEscapeKeyDown={event => { if (creatingTag) event.preventDefault() }}>
             <DrawerHeader>
@@ -264,6 +274,8 @@ export function ControlText() {
                 rows={10}
                 maxRows={24}
                 value={text}
+                disabled={saving}
+                onKeyDown={saveWithKeyboard}
                 onChange={(e) => setText(e.target.value)}
               />
             </div>
@@ -283,7 +295,7 @@ export function ControlText() {
               </div>
               <div className="flex items-center gap-4">
                 <p className="text-sm text-zinc-500">{t('record.mark.text.characterCount', { count: text.length })}</p>
-                <Button type="submit" disabled={creatingTag} onClick={handleSuccess}>{t('record.mark.text.save')}</Button>
+                <Button type="submit" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={creatingTag || saving || !text.trim()} onClick={handleSuccess}>{t('record.mark.text.save')}</Button>
               </div>
             </DrawerFooter>
           </DrawerContent>
@@ -291,7 +303,7 @@ export function ControlText() {
       ) : (
         <Dialog open={open} onOpenChange={handleOpenChange}>
           <DialogTrigger asChild>
-            <TooltipButton buttonId="onboarding-target-record-text" icon={<CopySlash />} tooltipText={t('record.mark.type.text')} />
+            {trigger ?? <TooltipButton icon={<CopySlash />} tooltipText={t('record.mark.type.text')} />}
           </DialogTrigger>
           <DialogContent onEscapeKeyDown={event => { if (creatingTag) event.preventDefault() }} className="min-w-full md:min-w-[650px]">
             <DialogHeader>
@@ -312,6 +324,8 @@ export function ControlText() {
               rows={10}
               maxRows={30}
               value={text}
+                disabled={saving}
+                onKeyDown={saveWithKeyboard}
               onChange={(e) => setText(e.target.value)}
               autoFocus
             />
@@ -331,7 +345,7 @@ export function ControlText() {
               </div>
               <div className="flex items-center gap-4">
                 <p className="text-sm text-zinc-500">{t('record.mark.text.characterCount', { count: text.length })}</p>
-                <Button type="submit" disabled={creatingTag} onClick={handleSuccess}>{t('record.mark.text.save')}</Button>
+                <Button type="submit" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={creatingTag || saving || !text.trim()} onClick={handleSuccess}>{t('record.mark.text.save')}</Button>
               </div>
             </DialogFooter>
           </DialogContent>

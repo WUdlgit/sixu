@@ -29,7 +29,6 @@ import { getFilePathOptions, getWorkspacePath } from "@/lib/workspace"
 import { joinRelativePath } from "@/lib/path"
 import { toast } from "@/hooks/use-toast"
 import emitter from "@/lib/emitter"
-import { shouldEmitOrganizeOnboardingComplete } from "./organize-onboarding"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -864,9 +863,6 @@ export const OrganizeNotes = forwardRef<{ openOrganize: () => void }, OrganizeNo
             pathChanged ? { deactivationAlreadyPrepared: true } : undefined,
           )
         }
-        if (shouldEmitOrganizeOnboardingComplete({ streamFinished, aborted: signal.aborted })) {
-          emitter.emit('onboarding-step-complete', { step: 'organize-note', filePath: newFilePath })
-        }
 
         toast({
           description: tMark('toolbar.organizeSuccess', { title: sanitizedTitle }),
@@ -880,9 +876,6 @@ export const OrganizeNotes = forwardRef<{ openOrganize: () => void }, OrganizeNo
         }
         if (useArticleStore.getState().activeFilePath === filePath) {
           await readArticle(filePath, '', shouldAutoSyncOnInitialRead())
-        }
-        if (shouldEmitOrganizeOnboardingComplete({ streamFinished, aborted: signal.aborted })) {
-          emitter.emit('onboarding-step-complete', { step: 'organize-note', filePath })
         }
 
         toast({

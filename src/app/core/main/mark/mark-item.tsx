@@ -105,7 +105,7 @@ const MarkDetailTrigger = React.memo(({
   const addTab = useArticleStore((state) => state.addTab)
   const setActiveTabId = useArticleStore((state) => state.setActiveTabId)
   const setActiveFilePath = useArticleStore((state) => state.setActiveFilePath)
-  const { centerPanelVisible, showCenterPanel } = useSidebarStore()
+  const { showCenterPanel } = useSidebarStore()
   const { recordTextSize } = useSettingStore()
   const lineHeight = useMemo(() => getLineHeight(recordTextSize), [recordTextSize])
 
@@ -125,10 +125,8 @@ const MarkDetailTrigger = React.memo(({
       await addTab(recordTab)
     }
     await setActiveFilePath('')
-    if (!centerPanelVisible) {
-      await showCenterPanel()
-    }
-  }, [addTab, centerPanelVisible, isMultiSelectMode, mark, openTabs, setActiveFilePath, setActiveMarkId, setActiveTabId, showCenterPanel, t])
+    await showCenterPanel()
+  }, [addTab, isMultiSelectMode, mark, openTabs, setActiveFilePath, setActiveMarkId, setActiveTabId, showCenterPanel, t])
 
   const contentClassName = className || fallbackClassName
   const triggerClassName = "w-full min-w-0 max-w-full overflow-hidden text-left transition-colors hover:underline"
@@ -807,9 +805,7 @@ export const MarkItem = React.memo(({
       await articleStore.addTab(recordTab)
     }
     await articleStore.setActiveFilePath('')
-    if (!useSidebarStore.getState().centerPanelVisible) {
-      await useSidebarStore.getState().showCenterPanel()
-    }
+    await useSidebarStore.getState().showCenterPanel()
   }, [mark, t])
 
   const handleMarkCardClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {

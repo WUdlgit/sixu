@@ -1,7 +1,7 @@
 "use client"
 
 import { TooltipButton } from "@/components/tooltip-button"
-import { FilePlus, FolderPlus, RefreshCw } from "lucide-react"
+import { FolderPlus, RefreshCw } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 import useArticleStore from "@/stores/article"
@@ -11,13 +11,12 @@ import { useMarkdownImport } from './use-markdown-import'
 import { DocumentToMarkdownDialog } from './document-to-markdown-dialog'
 
 export function FileActions() {
-  const { newFolder, newFile, loadFileTree, loadRemoteSyncFiles, fileTreeLoading } = useArticleStore()
+  const { newFolder, loadFileTree, loadRemoteSyncFiles, fileTreeLoading } = useArticleStore()
   const t = useTranslations('article.file.toolbar')
   const { isImporting, importMarkdown, importNotionZip, convertDocumentsToMarkdown } = useMarkdownImport()
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [convertDialogOpen, setConvertDialogOpen] = useState(false)
 
-  const debounceNewFile = debounce(newFile, 200)
   const debounceNewFolder = debounce(newFolder, 200)
 
   async function handleRefresh() {
@@ -35,12 +34,6 @@ export function FileActions() {
   return (
     <>
       <div className="flex items-center gap-1">
-        <TooltipButton
-          icon={<FilePlus className="h-4 w-4" />}
-          tooltipText={t('newArticle')}
-          onClick={debounceNewFile}
-          side="bottom"
-        />
         <TooltipButton
           icon={<FolderPlus className="h-4 w-4" />}
           tooltipText={t('newFolder')}

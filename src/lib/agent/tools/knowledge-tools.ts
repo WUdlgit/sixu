@@ -13,7 +13,7 @@ const knowledgeSearchTool: AgentTool = {
   name: 'knowledge_search',
   title: '搜索统一知识库',
   description: [
-    'Search NoteGen articles, individual records, and canvases when the answer depends on the user’s saved knowledge, history, plans, prior decisions, or recorded material.',
+    'Search Sixu articles, individual records, and canvases when the answer depends on the user’s saved knowledge, history, plans, prior decisions, or recorded material.',
     'Do not search for general knowledge, pure creation requests, or when the current article, selection, or current canvas already contains enough evidence.',
     'Articles are preferred by default, while clearly requested records or canvases receive a larger candidate share. Use sourceMode=only only when the user explicitly restricts the source.',
     'Use rag for natural-language questions, paraphrases, and cross-language retrieval. Keyword mode only matches literal text and cannot find translations; use it only for an explicitly requested literal lookup.',

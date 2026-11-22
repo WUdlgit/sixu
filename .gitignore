@@ -55,6 +55,7 @@ src-tauri/native-ocr/ios-vision/.tauri/
 
 # next.js
 /.next/
+/.next-dev/
 /out/
 
 # production
@@ -94,6 +95,10 @@ docs/.vitepress/cache
 !README.zh-CN.md
 !SIXU.md
 !scripts/sixu-writing.test.mjs
+!scripts/sixu-startup.test.mjs
+!scripts/sixu-conversation-controls.test.mjs
+!scripts/sixu-default-backup.test.mjs
+!scripts/sixu-recovery-notice.test.mjs
 
 # backup files
 *.backup
@@ -109,24 +114,13 @@ docs/.vitepress/cache
 /public/plugin-runtime.js
 /public/markdown-lexer.js
 
-# Sixu public-source boundary
-/diagnostics/
-/backups/
-/tooling/
-/article/
-/recordings/
-*.db
-*.db-*
-*.sqlite
-*.sqlite3
-*.log
-*.exe
-*.msi
-*.pfx
-*.p12
-store.json
-sixu-writing.json
-!UPSTREAM_README.md
-!UPSTREAM_README.zh-CN.md
-!scripts/sixu-vector.test.mjs
-!scripts/sixu-conversation-integrity.test.py
+!scripts/sixu-chat-navigation.test.mjs
+!scripts/sixu-workbench.test.mjs
+!scripts/sixu-workspace-layout.test.mjs
+!scripts/sixu-resize.test.mjs
+!scripts/sixu-writing-projects.test.mjs
+!scripts/sixu-writing-lifecycle.test.mjs
+!scripts/sixu-project-guidance.test.mjs
+!scripts/sixu-article-library.test.mjs
+!scripts/sixu-writing-flow.test.mjs
+!scripts/sixu-writing-position.test.mjs

@@ -212,7 +212,7 @@ export function getChatResultHistoryText(chat: Pick<Chat, 'agentHistory' | 'uiBl
   }
   const answers = getQuestionAnswerHistory(chat)
   return [
-    lines.length ? `[NoteGen recorded task results]\n${lines.join('\n')}` : '',
-    answers.length ? `[NoteGen user answers]\n${answers.join('\n')}` : '',
+    lines.length ? `[Sixu recorded task results]\n${lines.join('\n')}` : '',
+    answers.length ? `[Sixu user answers]\n${answers.join('\n')}` : '',
   ].filter(Boolean).join('\n\n')
 }

@@ -1,15 +1,9 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
-import { Loader2, Sparkles } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useMemo } from 'react'
 import useArticleStore from '@/stores/article'
-import { useSkillsStore } from '@/stores/skills'
 import { computedParentPath } from '@/lib/path'
-import { isSkillsFolder, extractSkillIdFromPath } from '@/lib/skills/utils'
 import { FolderStatsView } from './folder-stats'
-import { SkillsListView } from './skills-list'
-import { SkillDetailView } from './skill-detail'
 
 interface FolderViewProps {
   folderPath: string
@@ -65,79 +59,7 @@ function collectFiles(tree: ReturnType<typeof useArticleStore.getState>['fileTre
 }
 
 export function FolderView({ folderPath }: FolderViewProps) {
-  const t = useTranslations('article.file.folderView')
-  const { fileTree } = useArticleStore()
-  const { getSkillsByScope, initSkills, initialized: skillsStoreInitialized } = useSkillsStore()
-
-  // 检查是否是 Skills 文件夹
-  const isSkillsView = isSkillsFolder(folderPath.split('/').pop() || '')
-
-  // 检查是否是 Skill 子文件夹（单个 skill）
-  const skillId = extractSkillIdFromPath(folderPath)
-  const isSkillDetailView = skillId !== null
-
-  // 初始化 Skills（如果是 Skills 相关视图）
-  useEffect(() => {
-    if ((isSkillsView || isSkillDetailView) && !skillsStoreInitialized) {
-      initSkills()
-    }
-  }, [isSkillsView, isSkillDetailView, skillsStoreInitialized, initSkills])
-
-  // Get all files in the current folder (recursively)
+  const fileTree = useArticleStore(state => state.fileTree)
   const folderFiles = useMemo(() => collectFiles(fileTree, folderPath), [fileTree, folderPath])
-
-  // If it's a Skills folder, show Skills view
-  if (isSkillsView) {
-    // If skills not initialized yet, show loading state
-    if (!skillsStoreInitialized) {
-      return (
-        <div className="flex-1 h-full flex flex-col items-center justify-center bg-background">
-          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground mt-4">{t('loadingSkills')}</p>
-        </div>
-      )
-    }
-
-    const globalSkills = getSkillsByScope('global')
-    const projectSkills = getSkillsByScope('project')
-    const allSkills = [...globalSkills, ...projectSkills].map(s => s.metadata)
-    return <SkillsListView skills={allSkills} />
-  }
-
-  // If it's a Skill subfolder, show Skill detail view
-  if (isSkillDetailView) {
-    // If skills not initialized yet, show loading state
-    if (!skillsStoreInitialized) {
-      return (
-        <div className="flex-1 h-full flex flex-col items-center justify-center bg-background">
-          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground mt-4">{t('loadingSkill')}</p>
-        </div>
-      )
-    }
-
-    // Get all skills and find matching skill
-    const globalSkills = getSkillsByScope('global')
-    const projectSkills = getSkillsByScope('project')
-    const allSkills = [...globalSkills, ...projectSkills]
-
-    const skillContent = allSkills.find(s => s.metadata.id === skillId)
-
-    if (!skillContent) {
-      return (
-        <div className="flex-1 h-full flex flex-col items-center justify-center bg-background">
-          <Sparkles className="w-16 h-16 text-muted-foreground" />
-          <h2 className="text-2xl font-semibold tracking-tight mt-4">{t('skillNotFound')}</h2>
-          <p className="text-muted-foreground text-sm mt-2">
-            {t('skillNotFoundDesc', { id: skillId || '' })}
-          </p>
-        </div>
-      )
-    }
-
-    return <SkillDetailView skillContent={skillContent} />
-  }
-
-  // 普通文件夹视图
   return <FolderStatsView folderPath={folderPath} folderFiles={folderFiles} />
 }

@@ -5,7 +5,8 @@ import useChatStore from "@/stores/chat"
 import useMarkStore from "@/stores/mark"
 import useTagStore from "@/stores/tag"
 import { CheckCircle, Highlighter } from "lucide-react"
-import {useEffect, useState} from "react";
+import { useRef, useState } from "react"
+import { toast } from "@/hooks/use-toast"
 import { useTranslations } from 'next-intl';
 
 export function MarkText({chat}: {chat: Chat}) {
@@ -13,50 +14,39 @@ export function MarkText({chat}: {chat: Chat}) {
   const { currentTagId, fetchTags, getCurrentTag } = useTagStore()
   const { fetchMarks, marks } = useMarkStore()
   const { updateInsert, chats } = useChatStore()
-  const [isRecorded, setIsRecorded] = useState(chat.inserted)
+  const running = useRef(false)
+  const [saving, setSaving] = useState(false)
   const t = useTranslations('record.queue')
-
-  useEffect(() => {
-    const currentIndex = chats.findIndex(item => item.id === chat.id)
-    const prevChat = chats[currentIndex - 1]
-
-    if (!prevChat || !chat.content) {
-       setIsRecorded(false)
-       return
-    }
-
-    const contentToCheck = `
-${prevChat?.content}
-${chat.content}
-`.replace(/'/g, '')
-
-    const markExists = marks.some(mark =>
-       mark.type === 'text' &&
-       mark.content === contentToCheck
-    )
-
-    setIsRecorded(markExists)
-  }, [marks, chat.id, chats])
+  const currentIndex = chats.findIndex(item => item.id === chat.id)
+  const previous = currentIndex > 0 ? chats[currentIndex - 1] : undefined
+  const text = `\n${previous?.content ?? ''}\n${chat.content ?? ''}\n`
+  // Older captures removed apostrophes before insertion. Recognize those rows too.
+  const legacy = text.replace(/'/g, '')
+  const isRecorded = marks.some(mark => mark.type === 'text' && (mark.content === text || mark.content === legacy))
 
   async function handleSuccess() {
-    const currentIndex = chats.findIndex(item => item.id === chat.id)
-    const prevChat = chats[currentIndex - 1]
-    const res = `
-${prevChat?.content}
-${chat.content}
-`
-    const resetText = res.replace(/'/g, '')
-    await insertMark({ tagId: currentTagId, type: 'text', desc: resetText, content: resetText })
-    updateInsert(chat.id)
-    await fetchMarks()
-    await fetchTags()
-    getCurrentTag()
-    setIsRecorded(true)
+    if (running.current || isRecorded || !chat.content?.trim()) return
+    running.current = true
+    setSaving(true)
+    let saved = false
+    try {
+      await insertMark({ tagId: currentTagId, type: 'text', desc: text, content: text })
+      saved = true
+      await updateInsert(chat.id)
+      await fetchMarks()
+      await fetchTags()
+      getCurrentTag()
+    } catch {
+      toast({ title: saved ? '素材已保存，列表暂时未刷新。' : '素材保存失败，请重试。', variant: 'destructive' })
+    } finally {
+      running.current = false
+      setSaving(false)
+    }
   }
 
   return (
     isRecorded ?
       <TooltipButton icon={<CheckCircle />} tooltipText={t('recorded')} variant="ghost" size="icon-xs" buttonClassName="[&_svg:not([class*='size-'])]:size-3.5" disabled/> :
-      <TooltipButton icon={<Highlighter />} tooltipText={t('record')} variant="ghost" size="icon-xs" buttonClassName="[&_svg:not([class*='size-'])]:size-3.5" onClick={handleSuccess}/>
+      <TooltipButton icon={<Highlighter />} tooltipText={t('record')} variant="ghost" size="icon-xs" buttonClassName="[&_svg:not([class*='size-'])]:size-3.5" disabled={saving} onClick={handleSuccess}/>
   )
 }

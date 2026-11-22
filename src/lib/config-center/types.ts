@@ -1,4 +1,4 @@
-export type ConfigCenterConfigKey = 'providerTemplates' | 'providerTemplatesChina' | 'noteGenDefaultModels' | 'noteGenModelPolicy' | 'recommendedSkills'
+export type ConfigCenterConfigKey = 'providerTemplates' | 'providerTemplatesChina' | 'recommendedSkills'
 
 export interface ConfigCenterEntry {
   versionCode: number

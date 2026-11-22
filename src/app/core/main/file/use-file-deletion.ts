@@ -208,6 +208,29 @@ export function useFileDeletion() {
             }, workspaceRoot)
           }
 
+          // Tab cleanup above runs before deletion and is also used for failed
+          // deletes. Only a completed filesystem operation may unlink a project.
+          try {
+            const { getWritingPathIdentity } = await import('@/lib/sixu/article-context-model')
+            const identity = getWritingPathIdentity(workspaceRoot, entry.path)
+            if (identity) {
+              const { queueWritingProjectDelete } = await import('@/db/writing-projects')
+              const result = await queueWritingProjectDelete(identity, { folder: entry.isDirectory })
+              if (!result.applied) {
+                console.warn('File deleted; article context cleanup is pending', result.error)
+                toast({
+                  title: '文章关联待清理',
+                  description: result.recoverySaved
+                    ? '文件已删除，关联清理的恢复记录已保存，后续打开文章时会自动重试。素材与讨论原件没有删除。'
+                    : '文件已删除，但关联清理的恢复记录未能保存。原关联仍保留，请先恢复本地存储，再重试清理。素材与讨论原件没有删除。',
+                  variant: 'destructive',
+                })
+              }
+            }
+          } catch (error) {
+            console.warn('File deleted; article context recovery was not saved', error)
+            toast({ title: '文章关联待清理', description: '文件已删除，但关联清理的恢复记录未能保存。原关联仍保留，请恢复本地存储后重试。', variant: 'destructive' })
+          }
           await assertContext()
           useArticleStore.getState().removeLocalEntry(entry.path)
           for (const path of affectedPaths) {

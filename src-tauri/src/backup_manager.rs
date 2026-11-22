@@ -117,7 +117,7 @@ async fn create_database_snapshot(source: &Path, destination: &Path) -> Result<(
     let options = SqliteConnectOptions::new().filename(source).read_only(true);
     let mut connection = SqliteConnection::connect_with(&options)
         .await
-        .map_err(|error| format!("Failed to open NoteGen database for backup: {error}"))?;
+        .map_err(|error| format!("Failed to open Sixu database for backup: {error}"))?;
     let destination_sql = destination.to_string_lossy().replace('\'', "''");
     sqlx::query(&format!("VACUUM INTO '{destination_sql}'"))
         .execute(&mut connection)
@@ -270,7 +270,7 @@ fn read_manifest(path: &Path) -> Result<ManagedBackupManifest, String> {
     let manifest: ManagedBackupManifest = serde_json::from_str(&content)
         .map_err(|error| format!("Invalid backup manifest: {error}"))?;
     if manifest.format != BACKUP_FORMAT || manifest.version != BACKUP_VERSION {
-        return Err("Unsupported NoteGen backup format".to_string());
+        return Err("Unsupported Sixu backup format".to_string());
     }
     Ok(manifest)
 }
@@ -372,16 +372,16 @@ pub async fn create_managed_backup(
     let app_data_dir = app_handle
         .path()
         .app_data_dir()
-        .map_err(|error| format!("Failed to locate NoteGen data directory: {error}"))?;
+        .map_err(|error| format!("Failed to locate Sixu data directory: {error}"))?;
     fs::create_dir_all(&app_data_dir)
-        .map_err(|error| format!("Failed to prepare NoteGen data directory: {error}"))?;
+        .map_err(|error| format!("Failed to prepare Sixu data directory: {error}"))?;
 
     if path_is_within(&app_data_dir, &backup_directory) {
-        return Err("Backup directory cannot contain NoteGen's live data directory".to_string());
+        return Err("Backup directory cannot contain Sixu's live data directory".to_string());
     }
 
     let created_at = now_millis()?;
-    let backup_name = format!("NoteGen-backup-{created_at}.ngbackup");
+    let backup_name = format!("Sixu-backup-{created_at}.ngbackup");
     let final_path = backup_directory.join(&backup_name);
     let temporary_path = backup_directory.join(format!(".{backup_name}.tmp"));
     let staging_dir = app_handle
@@ -631,7 +631,7 @@ pub fn restore_managed_backup(
     let app_data_dir = app_handle
         .path()
         .app_data_dir()
-        .map_err(|error| format!("Failed to locate NoteGen data directory: {error}"))?;
+        .map_err(|error| format!("Failed to locate Sixu data directory: {error}"))?;
     let staging_dir = app_handle
         .path()
         .app_cache_dir()
@@ -644,7 +644,7 @@ pub fn restore_managed_backup(
         extract_archive(&source, &staging_dir)?;
         let restored_app_data = staging_dir.join(APP_DATA_PREFIX);
         if !restored_app_data.exists() {
-            return Err("Backup does not contain NoteGen application data".to_string());
+            return Err("Backup does not contain Sixu application data".to_string());
         }
 
         let current_store = fs::read_to_string(app_data_dir.join("store.json"))
@@ -658,7 +658,7 @@ pub fn restore_managed_backup(
         // file, so a partial restore cannot temporarily select a backup's provider.
         preserve_device_local_settings(&restored_app_data.join("store.json"), current_store.as_ref())?;
         fs::create_dir_all(&app_data_dir)
-            .map_err(|error| format!("Failed to prepare NoteGen data directory: {error}"))?;
+            .map_err(|error| format!("Failed to prepare Sixu data directory: {error}"))?;
         for transient in ["note.db-wal", "note.db-shm"] {
             let path = app_data_dir.join(transient);
             if path.exists() {
