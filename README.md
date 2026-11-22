@@ -19,3 +19,18 @@
 - 新版运行时数据目录为 C:\Users\27366\AppData\Roaming\com.sixu.writer，旧版为 C:\Users\27366\AppData\Roaming\com.sixu.desktop。运行时从旧版 Tauri 路径接口取值，并从新版测试页面读取路径。
 - 先单独运行新版，再让旧版独立产物与新版同时运行。共存轮中，旧版 PID 22856、新版 PID 3752。旧版稳定后取基线，直到新版写入并退出，旧目录共 27 项的相对路径、最后修改时间及所有普通文件的 SHA-256 前后一致。单跑轮的同一检查也通过。此对账比较前后快照。
 - 验收使用旧 EXE 的用户程序目录副本，避免项目目录的低完整性标记干扰启动。原工程的源码、资源和测试均未作为新仓构建输入。阶段 2 待确认。
+
+## 阶段 2 · 文件与写作数据（2026-11-22）
+
+默认工作区位于 Tauri 应用数据目录的 articles 子目录，正文采用 UTF-8 Markdown，写作库为同级 writing.sqlite3。文章 ID 跨重命名稳定。文件接口接收相对路径，保存时要求传回上次打开或保存返回的 SHA-256 版本。新建不覆盖已有文件。当前重命名面向支持硬链接的本地文件系统，拒绝已存在的目标（包括仅变更大小写的目标）。移动到其他目录不会重写正文里的相对链接。
+
+Rust 提供 create_article、open_article、save_article、rename_article、change_writing、article_context 六个命令。change_writing 在一次事务内按顺序执行变更并返回 ID；article_context 按文章返回素材、高亮、构思卡、章节与条目、讨论和消息。高亮偏移按 UTF-16 代码单元计算，引用同一素材时校验引文。正文、批量事务和重命名恢复由 Rust 侧统一管理。
+
+Windows 验收使用独立临时目录。从新仓根目录运行：
+
+    cargo test --locked --release --manifest-path src-tauri/Cargo.toml
+    npm run desktop
+
+六项 Rust 测试全部通过，并完成前端类型检查和 Windows release EXE 构建。测试覆盖同名不同目录、BOM/CRLF、同长度外部修改、文件消失、并发保存、批量关联回滚、子进程带未提交事务退出、重命名三处中断边界，以及重启后从章节条目追溯到素材高亮或讨论消息。外部替换恰好命中 Windows 发布文件的瞬间时，保存接口返回错误并给出被替换版本的保全路径。测试数据均为自行生成的临时样本。
+
+本阶段验证 Rust 数据入口，桌面命令随 release 构建。阶段 1 已安装程序未更新。阶段 3 等待确认。

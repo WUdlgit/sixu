@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod commands;
+mod workspace;
+mod writing;
 use std::path::PathBuf;
 use tauri::{menu::MenuBuilder, tray::TrayIconBuilder, AppHandle, Manager};
 
@@ -19,13 +22,24 @@ fn save_probe_setting(app: AppHandle) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![data_directory, save_probe_setting])
+        .invoke_handler(tauri::generate_handler![
+            data_directory,
+            save_probe_setting,
+            commands::create_article,
+            commands::open_article,
+            commands::save_article,
+            commands::rename_article,
+            commands::change_writing,
+            commands::article_context
+        ])
         .setup(|app| {
             let config = &app.config().app.windows[0];
             let local = app.path().app_local_data_dir()?;
             tauri::WebviewWindowBuilder::from_config(app.handle(), config)?
                 .build()
-                .map_err(|error| std::io::Error::other(format!("main window ({local:?}): {error:?}")))?;
+                .map_err(|error| {
+                    std::io::Error::other(format!("main window ({local:?}): {error:?}"))
+                })?;
             let menu = MenuBuilder::new(app)
                 .text("show", "显示思序写作")
                 .text("hide", "隐藏思序写作")
@@ -52,10 +66,10 @@ fn main() {
                         }
                     }
                 })
-                .build(app).map_err(|error| std::io::Error::other(format!("system tray: {error:?}")))?;
+                .build(app)
+                .map_err(|error| std::io::Error::other(format!("system tray: {error:?}")))?;
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("desktop runtime failed");
 }
-
