@@ -57,3 +57,23 @@ Windows 验收使用独立临时目录。从新仓根目录运行：
     cargo test --locked --release --manifest-path src-tauri/Cargo.toml
     python -X utf8 tests/phase3_import.py src-tauri/target/release/sixu-import.exe
     python -X utf8 tests/verify_imported_sample.py ARCHIVE IMPORTED_DIRECTORY
+
+## 阶段 4 · 自动备份与旁路恢复（2026-11-23）
+
+桌面进程启动时检查一次，此后在运行期间每小时检查一次。工作区已有写作库、且过去 24 小时没有通过校验的本工作区快照时，自动创建备份。默认位置是 Windows 文档目录下的“思序写作备份”。按工作区路径区分，每个工作区轮换保留最近 7 份完好快照。损坏归档保留在原位，可用 list 查看失败原因。
+
+快照包含 articles 全部正文与相对路径附件、writing.sqlite3、已存在的设置库，以及导入工作区中的 legacy-assets、original 和导入记录。SQLite 在线备份会纳入已提交的 WAL；备份副本转成独立数据库文件。归档发布前重新解包，比对文件 SHA-256，运行 SQLite 完整性和外键检查，并核对文章索引对应的文件。打包中断可能留下 .sixu-pending- 临时目录；恢复只选择已发布且通过校验的快照。
+
+    sixu-backup.exe create PROFILE STORE
+    sixu-backup.exe auto PROFILE STORE
+    sixu-backup.exe list PROFILE STORE
+    sixu-backup.exe restore PROFILE STORE EMPTY_DEST
+    sixu-writer.exe --restored-workspace EMPTY_DEST
+
+PROFILE 填创建备份时的工作区路径，STORE 填备份目录。恢复到同级临时目录，核对通过后发布到 EMPTY_DEST。最新归档校验失败时继续尝试较早的归档。可用原工作区路径定位备份，即使该工作区的数据库已损坏。以 --restored-workspace 打开时，写作和设置操作均使用恢复目录。
+
+Windows Release 验收使用阶段 3 的自建数据。逐字节比较正文、附件和保留的原始输入，比较两份 SQLite 的表结构及全部逻辑记录，同时独立查询章节到素材高亮和原讨论消息两条关系。已覆盖 WAL、24 小时内重复检查、7 份轮换、设置库和写作库损坏、配置 JSON 损坏、备份截断、没有可用快照和归档中途子进程退出。未做物理断电试验。
+
+    cargo test --offline --locked --release --manifest-path src-tauri/Cargo.toml
+    cargo build --offline --locked --release --manifest-path src-tauri/Cargo.toml --bin sixu-backup --bin sixu-import
+    python -B -X utf8 tests/phase4_backup.py src-tauri/target/release

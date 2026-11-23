@@ -13,7 +13,7 @@ pub fn hash(path: &Path) -> Result<String> {
     std::io::copy(&mut f, &mut digest)?;
     Ok(format!("{:x}", digest.finalize()))
 }
-fn regular(path: &Path) -> Result<fs::Metadata> {
+pub(crate) fn regular(path: &Path) -> Result<fs::Metadata> {
     let meta = fs::symlink_metadata(path)?;
     #[cfg(windows)]
     {

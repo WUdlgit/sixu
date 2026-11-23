@@ -1,4 +1,4 @@
-mod files;
+use sixu_writer::files;
 #[cfg(test)]
 mod interruption;
 mod mapping;
