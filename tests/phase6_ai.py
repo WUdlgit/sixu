@@ -67,7 +67,7 @@ def run(exe, real):
         with tempfile.TemporaryDirectory(prefix="sixu-ai-",ignore_cleanup_errors=True) as td:
             root=Path(td);profile=root/"profile";files=profile/"articles";files.mkdir(parents=True)
             (profile/"writing.sqlite3").touch()
-            (profile/"import-report.json").write_text('{"format":1,"verified":true}')
+            (profile/"restore-report.json").write_text('{"format":1,"verified":true}')
             path=files/"短句.md";path.write_bytes(RAW)
             installed=root/"sixu-writer.exe";shutil.copyfile(exe,installed)
             with socket.socket() as sock:
@@ -77,7 +77,7 @@ def run(exe, real):
             if not real:
                 env.update(SIXU_AI_BASE_URL=f"http://127.0.0.1:{server.server_port}/v1",
                            SIXU_AI_MODEL="fixture",SIXU_AI_API_KEY="fixture")
-            proc=subprocess.Popen([installed,"--imported-workspace",profile],env=env)
+            proc=subprocess.Popen([installed,"--restored-workspace",profile],env=env)
             try:
                 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
                 def endpoint():

@@ -2,6 +2,8 @@
 
 mod ai;
 mod commands;
+mod maintenance;
+mod settings;
 mod workspace;
 mod writing;
 use std::path::PathBuf;
@@ -37,29 +39,28 @@ fn imported_workspace() -> Result<Option<PathBuf>, String> {
     let path = PathBuf::from(args.next().ok_or("缺少旁路目录")?)
         .canonicalize()
         .map_err(|e| e.to_string())?;
-    let receipt = std::fs::read(path.join(if restored {
-        "restore-report.json"
-    } else {
-        "import-report.json"
-    }))
-    .map_err(|e| e.to_string())?;
-    let report: serde_json::Value = serde_json::from_slice(&receipt).map_err(|e| e.to_string())?;
-    if report["format"] != 1
-        || report["verified"] != true
-        || !path.join("writing.sqlite3").is_file()
-        || !path.join("articles").is_dir()
-    {
-        return Err("该目录未通过导入对账".into());
-    }
-    Ok(Some(path))
+    settings::verified(
+        &path,
+        if restored {
+            "restore-report.json"
+        } else {
+            "import-report.json"
+        },
+    )
+    .map(Some)
+    .map_err(|e| e.to_string())
 }
 fn main() {
     tauri::Builder::default()
         .manage(ai::Active::default())
-        .manage(WritingRoot(
-            imported_workspace().expect("打开旁路工作区失败"),
-        ))
         .invoke_handler(tauri::generate_handler![
+            commands::list_articles,
+            settings::get_ai_settings,
+            settings::save_ai_settings,
+            maintenance::import_legacy_backup,
+            maintenance::list_backups,
+            maintenance::create_backup_now,
+            maintenance::restore_backup,
             ai::stream_ai,
             ai::cancel_ai,
             data_directory,
@@ -73,6 +74,11 @@ fn main() {
         ])
         .setup(|app| {
             let default_root = app.path().app_data_dir()?;
+            let selected = match imported_workspace()? {
+                Some(path) => Some(path),
+                None => settings::active(&default_root)?,
+            };
+            app.manage(WritingRoot(selected));
             let root = app
                 .state::<WritingRoot>()
                 .0

@@ -1,5 +1,4 @@
-#[path = "../import/mod.rs"]
-mod import;
+use sixu_writer::import;
 use std::path::PathBuf;
 fn main() {
     if let Err(e) = execute() {

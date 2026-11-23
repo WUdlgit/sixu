@@ -1,0 +1,193 @@
+use rusqlite::{Connection, OptionalExtension};
+use serde::Serialize;
+use sixu_writer::Result;
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Manager};
+
+pub fn directory(app: &AppHandle) -> std::result::Result<PathBuf, String> {
+    let root = crate::commands::writing_root(app)?;
+    if root.join("restore-report.json").is_file() {
+        Ok(root)
+    } else {
+        app.path().app_data_dir().map_err(|e| e.to_string())
+    }
+}
+fn db(dir: &Path) -> Result<Connection> {
+    std::fs::create_dir_all(dir)?;
+    let conn = Connection::open(dir.join("settings.sqlite3"))?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
+    )?;
+    Ok(conn)
+}
+fn value(conn: &Connection, key: &str) -> Result<Option<String>> {
+    Ok(conn
+        .query_row("SELECT value FROM settings WHERE key=?", [key], |r| {
+            r.get(0)
+        })
+        .optional()?)
+}
+pub fn verified(path: &Path, receipt: &str) -> Result<PathBuf> {
+    let path = path.canonicalize()?;
+    let report: serde_json::Value = serde_json::from_slice(&std::fs::read(path.join(receipt))?)?;
+    if report["format"] != 1
+        || report["verified"] != true
+        || !path.join("writing.sqlite3").is_file()
+        || !path.join("articles").is_dir()
+    {
+        return Err("工作区未通过对账".into());
+    }
+    Ok(path)
+}
+pub fn activate(dir: &Path, path: &Path, receipt: &str) -> Result<()> {
+    let path = verified(path, receipt)?;
+    db(dir)?.execute(
+        "INSERT OR REPLACE INTO settings VALUES ('active_workspace',?)",
+        [path.to_str().ok_or("路径编码无效")?],
+    )?;
+    Ok(())
+}
+pub fn active(dir: &Path) -> Result<Option<PathBuf>> {
+    if !dir.join("settings.sqlite3").exists() {
+        return Ok(None);
+    }
+    value(&db(dir)?, "active_workspace")?
+        .map(|s| {
+            let path = PathBuf::from(s);
+            let receipt = if path.join("restore-report.json").is_file() {
+                "restore-report.json"
+            } else {
+                "import-report.json"
+            };
+            verified(&path, receipt)
+        })
+        .transpose()
+}
+pub struct Config {
+    pub base_url: String,
+    pub model: String,
+    pub key: String,
+}
+#[derive(Serialize)]
+pub struct PublicSettings {
+    base_url: String,
+    model: String,
+    api_key_set: bool,
+}
+impl Config {
+    fn public(self) -> PublicSettings {
+        PublicSettings {
+            base_url: self.base_url,
+            model: self.model,
+            api_key_set: !self.key.is_empty(),
+        }
+    }
+}
+fn config(dir: &Path) -> Result<Config> {
+    let conn = if dir.join("settings.sqlite3").is_file() {
+        Some(db(dir)?)
+    } else {
+        None
+    };
+    let tx = conn
+        .as_ref()
+        .map(Connection::unchecked_transaction)
+        .transpose()?;
+    let get = |key: &str| -> Result<String> {
+        let saved = tx.as_ref().map(|c| value(c, key)).transpose()?.flatten();
+        Ok(saved
+            .or_else(|| std::env::var(key).ok())
+            .unwrap_or_default())
+    };
+    Ok(Config {
+        base_url: get("SIXU_AI_BASE_URL")?,
+        model: get("SIXU_AI_MODEL")?,
+        key: get("SIXU_AI_API_KEY")?,
+    })
+}
+pub fn effective(app: &AppHandle) -> std::result::Result<Config, String> {
+    config(&directory(app)?).map_err(|e| e.to_string())
+}
+#[tauri::command]
+pub fn get_ai_settings(app: AppHandle) -> std::result::Result<PublicSettings, String> {
+    Ok(effective(&app)?.public())
+}
+fn save(
+    dir: &Path,
+    base_url: String,
+    model: String,
+    api_key: Option<String>,
+) -> Result<PublicSettings> {
+    let mut conn = db(dir)?;
+    let tx = conn.transaction()?;
+    for (k, v) in [
+        ("SIXU_AI_BASE_URL", Some(base_url)),
+        ("SIXU_AI_MODEL", Some(model)),
+        ("SIXU_AI_API_KEY", api_key),
+    ] {
+        if let Some(v) = v {
+            if v.trim().is_empty() {
+                tx.execute("DELETE FROM settings WHERE key=?", [k])?;
+            } else {
+                tx.execute(
+                    "INSERT OR REPLACE INTO settings VALUES (?,?)",
+                    [k, v.trim()],
+                )?;
+            }
+        }
+    }
+    tx.commit()?;
+    Ok(config(dir)?.public())
+}
+#[tauri::command]
+pub fn save_ai_settings(
+    app: AppHandle,
+    base_url: String,
+    model: String,
+    api_key: Option<String>,
+) -> std::result::Result<PublicSettings, String> {
+    save(&directory(&app)?, base_url, model, api_key).map_err(|e| e.to_string())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn secret_stays_in_backend() {
+        let tmp = tempfile::tempdir().unwrap();
+        let secret = "only-for-test";
+        let reply = save(
+            tmp.path(),
+            "https://example.invalid".into(),
+            "mock".into(),
+            Some(secret.into()),
+        )
+        .unwrap();
+        for view in [reply, config(tmp.path()).unwrap().public()] {
+            let json = serde_json::to_value(view).unwrap();
+            assert_eq!(json["api_key_set"], true);
+            assert!(!json.to_string().contains(secret));
+        }
+        assert_eq!(config(tmp.path()).unwrap().key, secret);
+    }
+    #[test]
+    fn failed_receipt_preserves_pointer() {
+        let dir = tempfile::tempdir().unwrap();
+        let good = tempfile::tempdir().unwrap();
+        let bad = tempfile::tempdir().unwrap();
+        for (path, ok) in [(good.path(), true), (bad.path(), false)] {
+            std::fs::create_dir(path.join("articles")).unwrap();
+            std::fs::write(path.join("writing.sqlite3"), []).unwrap();
+            std::fs::write(
+                path.join("import-report.json"),
+                serde_json::json!({"format":1,"verified":ok}).to_string(),
+            )
+            .unwrap();
+        }
+        activate(dir.path(), good.path(), "import-report.json").unwrap();
+        assert!(activate(dir.path(), bad.path(), "import-report.json").is_err());
+        assert_eq!(
+            active(dir.path()).unwrap().unwrap(),
+            good.path().canonicalize().unwrap()
+        );
+    }
+}

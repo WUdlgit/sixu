@@ -1,4 +1,4 @@
-use sixu_writer::files;
+use crate::files;
 #[cfg(test)]
 mod interruption;
 mod mapping;

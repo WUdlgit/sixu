@@ -105,3 +105,37 @@ Windows Release 验收覆盖分块显示、连续讨论、取消、提前断流�
     python -B -X utf8 tests/phase6_ai.py src-tauri/target/release/sixu-writer.exe
 
 真实连接验收使用同一命令附加 --real，会读取本机旧版模型配置并产生一次真实请求。
+
+## 阶段 7a · 桌面后端命令（2026-11-23）
+
+以下参数名可直接用于 Tauri `invoke`。返回类型描述 Promise 成功解析的 JSON，失败时 Promise 以错误字符串拒绝。路径在 IPC 中均为字符串。
+
+| 命令 | 前端参数 | 返回 |
+| --- | --- | --- |
+| `list_articles` | `{}` | `{path: string, id: number 或 null, modified_ms: number}[]`。按相对 articles 的路径排序，使用 / 分隔；时间为 Unix 毫秒。递归列出 Markdown 文件，未建档文件返回 null。 |
+| `change_writing` | `{id, changes}`，id 为文章 ID | `number[]`，与 changes 一一对应。整批成功才提交。新增变更见下表。 |
+| `get_ai_settings` | `{}` | `{base_url: string, model: string, api_key_set: boolean}`，表示包含环境变量回退的有效配置。 |
+| `save_ai_settings` | `{baseUrl, model, apiKey?}`，值均为字符串 | 同 get_ai_settings。apiKey 省略或 null 保留已存密钥；各字段传空字符串清除该字段的库内值。 |
+| `import_legacy_backup` | `{source, progress}`，source 为 .ngbackup 路径 | `{workspace: string, report: ImportReport, restart_required: boolean}`。workspace 是单独生成的目录。report 与阶段 3 的 import-report.json 同结构，包含 verified、issues、mapped、archived_tables 等字段。待核对时返回报告并保留产物。 |
+| `list_backups` | `{progress}` | `{file: string, error: string 或 null}[]`，按新到旧返回当前工作区快照；error 为 null 表示通过检查。 |
+| `create_backup_now` | `{progress}` | `string`，新建快照的路径。使用与自动备份相同的目录和格式。 |
+| `restore_backup` | `{target, progress}`，目标为空目录或尚不存在，父目录须存在 | `{workspace: string, snapshot: string, restart_required: true}`。snapshot 指向实际使用的最近可恢复快照。 |
+
+`changes` 每项含 `kind` 以及下列字段。ID 和 position 均为数字。
+
+| kind | 字段 | 返回数组中对应的 ID |
+| --- | --- | --- |
+| `edit_idea` | `idea, text` | 构思卡 |
+| `rename_chapter` | `chapter, title` | 章节 |
+| `delete_idea` | `idea` | 构思卡。只引用此卡的条目随之删除；导入的复合条目保留其他内容。 |
+| `delete_item` | `item` | 章节条目 |
+| `reorder_chapters` | `ids: number[]` | 文章 |
+| `reorder_items` | `chapter, ids: number[]` | 章节 |
+
+排序传入该文章的全部章节 ID，或该章节的全部条目 ID，按目标顺序排列。后端检查归属、缺漏和重复，并在事务中将 position 排为 0 至 n−1。
+
+四个导入备份命令接收 `new Channel<string>()`。调用前设置 onmessage；首个事件为 `started`，操作阶段为 `importing`、`checking_snapshots`、`creating_snapshot` 或 `restoring`。准备写工作区指针时发送 `activating`，结束发送 `finished` 或 `failed`。界面以 Promise 返回的报告判断是否需要提示重启。
+
+导入或恢复通过对账后，活动路径写入应用数据目录的 settings.sqlite3。当前窗口继续使用原工作区；下次启动按显式工作区参数、已保存路径、默认目录的顺序选择。AI 配置逐字段优先读取设置库，再读取同名 SIXU_AI_* 环境变量。恢复工作区使用其恢复出的设置库。密钥保存在本地设置库，含设置库的备份也包含该值。
+
+验收使用临时生成的数据与本次 Release 程序。Rust 离线锁定测试 15 项通过；阶段 3 导入 5 项、阶段 4 备份 3 项、阶段 5 编辑器常规回归与 Windows 原生输入法回归、阶段 6 模拟模型回归均通过。原生输入法测试将临时窗口移到可见位置后，原脚本确认提交“你好”。阶段 6 以临时恢复工作区隔离 AI 设置，保留原有断言。

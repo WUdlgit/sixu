@@ -119,8 +119,12 @@ impl Decoder {
     }
 }
 
-async fn complete(messages: Vec<Value>, progress: &Channel<Progress>) -> Result<String, String> {
-    let base = std::env::var("SIXU_AI_BASE_URL").map_err(|_| "尚未设置 SIXU_AI_BASE_URL")?;
+async fn complete(
+    config: crate::settings::Config,
+    messages: Vec<Value>,
+    progress: &Channel<Progress>,
+) -> Result<String, String> {
+    let base = config.base_url;
     let mut url = Url::parse(base.trim()).map_err(|_| "模型地址无效")?;
     let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     if !(url.scheme() == "https" || (url.scheme() == "http" && local))
@@ -133,10 +137,10 @@ async fn complete(messages: Vec<Value>, progress: &Channel<Progress>) -> Result<
     }
     let endpoint = format!("{}/chat/completions", url.path().trim_end_matches('/'));
     url.set_path(&endpoint);
-    let model = std::env::var("SIXU_AI_MODEL")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .ok_or("尚未设置 SIXU_AI_MODEL")?;
+    let model = config.model;
+    if model.trim().is_empty() {
+        return Err("尚未设置 SIXU_AI_MODEL".into());
+    }
     let client = Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(20))
@@ -147,10 +151,8 @@ async fn complete(messages: Vec<Value>, progress: &Channel<Progress>) -> Result<
         .post(url)
         .header("Accept", "text/event-stream")
         .json(&json!({"model":model,"stream":true,"messages":messages}));
-    if let Ok(key) = std::env::var("SIXU_AI_API_KEY") {
-        if !key.is_empty() {
-            request = request.bearer_auth(key);
-        }
+    if !config.key.is_empty() {
+        request = request.bearer_auth(config.key);
     }
     let mut res = request.send().await.map_err(|_| "模型连接失败或超时")?;
     if !res.status().is_success() {
@@ -300,6 +302,7 @@ pub async fn stream_ai(
         }
     }
     messages.push(json!({"role":"user","content":format!("{}\n\n参考文本：\n{}",request.prompt,request.context)}));
+    let config = crate::settings::effective(&app)?;
     let (stop, cancel) = oneshot::channel();
     {
         let mut slot = active.0.lock().map_err(|_| "请求状态不可用")?;
@@ -310,7 +313,7 @@ pub async fn stream_ai(
     }
     let result=async{
  progress.send(Progress::Ready).map_err(|_|"接收窗口已关闭")?;
- tokio::select!{biased; _=cancel=>Err("已停止生成".into()), result=complete(messages,&progress)=>result}
+ tokio::select!{biased; _=cancel=>Err("已停止生成".into()), result=complete(config,messages,&progress)=>result}
  }.await;
     let mut slot = active.0.lock().map_err(|_| "请求状态不可用")?;
     if !slot.as_ref().is_some_and(|(key, _)| key == &request.id) {

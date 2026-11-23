@@ -5,6 +5,27 @@ use serde::{Deserialize, Serialize};
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Change {
+    DeleteIdea {
+        idea: i64,
+    },
+    DeleteItem {
+        item: i64,
+    },
+    EditIdea {
+        idea: i64,
+        text: String,
+    },
+    RenameChapter {
+        chapter: i64,
+        title: String,
+    },
+    ReorderChapters {
+        ids: Vec<i64>,
+    },
+    ReorderItems {
+        chapter: i64,
+        ids: Vec<i64>,
+    },
     Source {
         content: String,
         origin: Option<String>,
@@ -67,6 +88,46 @@ pub struct Context {
     pub messages: Vec<Record>,
     pub items: Vec<Record>,
 }
+fn changed(rows: usize, id: i64) -> Result<i64, Error> {
+    if rows == 1 {
+        Ok(id)
+    } else {
+        Err(Error::Invalid("记录不属于本文".into()))
+    }
+}
+// Park rows at unused negative positions before assigning their final slots.
+fn reorder(
+    tx: &rusqlite::Transaction,
+    table: &str,
+    parent: &str,
+    owner: i64,
+    ids: &[i64],
+) -> Result<(), Error> {
+    use std::collections::HashSet;
+    let mut stmt = tx.prepare(&format!("SELECT id,position FROM {table} WHERE {parent}=?"))?;
+    let rows = stmt
+        .query_map([owner], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let expected: HashSet<_> = rows.iter().map(|r| r.0).collect();
+    if ids.len() != rows.len() || expected != ids.iter().copied().collect() {
+        return Err(Error::Invalid("顺序必须完整且无重复".into()));
+    }
+    let occupied: HashSet<_> = rows.iter().map(|r| r.1).collect();
+    let mut temporary = (i64::MIN..0).filter(|p| !occupied.contains(p));
+    let mut update = tx.prepare(&format!("UPDATE {table} SET position=? WHERE id=?"))?;
+    for id in ids {
+        update.execute(params![
+            temporary
+                .next()
+                .ok_or_else(|| Error::Invalid("无临时位置".into()))?,
+            id
+        ])?;
+    }
+    for (pos, id) in ids.iter().enumerate() {
+        update.execute(params![pos as i64, id])?;
+    }
+    Ok(())
+}
 impl Workspace {
     pub fn change(&mut self, article: i64, changes: Vec<Change>) -> Result<Vec<i64>, Error> {
         let tx = self.transaction()?;
@@ -75,6 +136,51 @@ impl Workspace {
         for change in changes {
             use Change::*;
             let id = match change {
+                DeleteIdea { idea } => {
+                    tx.execute("DELETE FROM chapter_item WHERE article=? AND idea=? AND message IS NULL AND source IS NULL AND passage IS NULL",[article,idea])?;
+                    tx.execute(
+                        "UPDATE chapter_item SET idea=NULL WHERE article=? AND idea=?",
+                        [article, idea],
+                    )?;
+                    changed(
+                        tx.execute("DELETE FROM idea WHERE article=? AND id=?", [article, idea])?,
+                        idea,
+                    )?
+                }
+                DeleteItem { item } => changed(
+                    tx.execute(
+                        "DELETE FROM chapter_item WHERE article=? AND id=?",
+                        [article, item],
+                    )?,
+                    item,
+                )?,
+                EditIdea { idea, text } => changed(
+                    tx.execute(
+                        "UPDATE idea SET text=? WHERE article=? AND id=?",
+                        params![text, article, idea],
+                    )?,
+                    idea,
+                )?,
+                RenameChapter { chapter, title } => changed(
+                    tx.execute(
+                        "UPDATE chapter SET title=? WHERE article=? AND id=?",
+                        params![title, article, chapter],
+                    )?,
+                    chapter,
+                )?,
+                ReorderChapters { ids } => {
+                    reorder(&tx, "chapter", "article", article, &ids)?;
+                    article
+                }
+                ReorderItems { chapter, ids } => {
+                    tx.query_row(
+                        "SELECT id FROM chapter WHERE article=? AND id=?",
+                        [article, chapter],
+                        |_| Ok(()),
+                    )?;
+                    reorder(&tx, "chapter_item", "chapter", chapter, &ids)?;
+                    chapter
+                }
                 Source { content, origin } => {
                     tx.execute(
                         "INSERT INTO source(content,origin) VALUES(?,?)",

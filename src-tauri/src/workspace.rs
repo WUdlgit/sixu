@@ -35,6 +35,13 @@ fn version(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
+#[derive(Serialize)]
+pub struct ArticleEntry {
+    pub path: String,
+    pub id: Option<i64>,
+    pub modified_ms: i64,
+}
+
 pub struct Workspace {
     root: PathBuf,
     db: Connection,
@@ -254,6 +261,61 @@ impl Workspace {
         let mut this = Self { root, db };
         this.recover_moves()?;
         Ok(this)
+    }
+    pub fn list(&mut self) -> Result<Vec<ArticleEntry>> {
+        use rusqlite::OptionalExtension;
+        let root = self.root.clone();
+        let tx = self.transaction()?;
+        let mut dirs = vec![root.clone()];
+        let mut entries = Vec::new();
+        let mut stmt = tx.prepare("SELECT id FROM article WHERE path_key=?")?;
+        while let Some(dir) = dirs.pop() {
+            for entry in fs::read_dir(dir)? {
+                let entry = entry?;
+                let path = entry.path();
+                let meta = fs::symlink_metadata(&path)?;
+                #[cfg(windows)]
+                {
+                    use std::os::windows::fs::MetadataExt;
+                    if meta.file_attributes() & 0x400 != 0 {
+                        continue;
+                    }
+                }
+                if meta.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                if !meta.is_file()
+                    || !path.extension().is_some_and(|e| {
+                        e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown")
+                    })
+                {
+                    continue;
+                }
+                let rel = path
+                    .strip_prefix(&root)
+                    .unwrap()
+                    .to_str()
+                    .ok_or_else(|| invalid("文件名无效"))?
+                    .replace('\\', "/");
+                let id = stmt
+                    .query_row([rel.to_lowercase()], |r| r.get(0))
+                    .optional()?;
+                let modified_ms = match meta.modified()?.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(d) => d.as_millis() as i64,
+                    Err(e) => -(e.duration().as_millis() as i64),
+                };
+                entries.push(ArticleEntry {
+                    path: rel,
+                    id,
+                    modified_ms,
+                });
+            }
+        }
+        entries.sort_by(|a, b| a.path.cmp(&b.path));
+        drop(stmt);
+        tx.commit()?;
+        Ok(entries)
     }
     pub fn open(&mut self, rel: &str) -> Result<Document> {
         let tx = Self::begin(&mut self.db, &self.root)?;

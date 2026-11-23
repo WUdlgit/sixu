@@ -289,3 +289,111 @@ fn phase_two_database_keeps_existing_chapter_items_after_upgrade() {
     assert_eq!(context.items[0].fields["idea"], 7);
     assert!(context.items[0].fields["source"].is_null());
 }
+
+#[test]
+fn reorder_swaps_and_rolls_back_entire_batch() {
+    let tmp = tempdir().unwrap();
+    let mut w = Workspace::load(tmp.path()).unwrap();
+    let a = w.create("a.md", "").unwrap().id;
+    let ids = w
+        .change(
+            a,
+            vec![
+                Chapter {
+                    title: "a".into(),
+                    position: 0,
+                },
+                Chapter {
+                    title: "b".into(),
+                    position: 1,
+                },
+            ],
+        )
+        .unwrap();
+    let chapter = ids[0];
+    let idea = w
+        .change(
+            a,
+            vec![Idea {
+                text: "x".into(),
+                source: None,
+                highlight: None,
+            }],
+        )
+        .unwrap()[0];
+    let items = w
+        .change(
+            a,
+            vec![
+                PlaceIdea {
+                    chapter,
+                    idea,
+                    position: 0,
+                },
+                PlaceIdea {
+                    chapter,
+                    idea,
+                    position: 1,
+                },
+            ],
+        )
+        .unwrap();
+    let rev = |v: &[i64]| v.iter().copied().rev().collect();
+    w.change(
+        a,
+        vec![
+            ReorderChapters { ids: rev(&ids) },
+            ReorderItems {
+                chapter,
+                ids: rev(&items),
+            },
+        ],
+    )
+    .unwrap();
+    assert!(w
+        .change(
+            a,
+            vec![
+                ReorderItems {
+                    chapter,
+                    ids: items.clone()
+                },
+                ReorderChapters {
+                    ids: vec![chapter, chapter]
+                }
+            ]
+        )
+        .is_err());
+    let ctx = w.context(a).unwrap();
+    assert_eq!(
+        ctx.items.iter().map(|r| r.id).collect::<Vec<_>>(),
+        rev(&items)
+    );
+    assert_eq!(
+        ctx.chapters.iter().map(|r| r.id).collect::<Vec<_>>(),
+        rev(&ids)
+    );
+}
+
+#[test]
+fn listing_includes_unregistered_files_without_registering_them() {
+    let dir = tempdir().unwrap();
+    let mut w = Workspace::load(dir.path()).unwrap();
+    let article = w.create("folder/a.md", "").unwrap();
+    fs::write(w.root.join("folder/b.MARKDOWN"), "external").unwrap();
+    fs::write(w.root.join("folder/c.png"), []).unwrap();
+    let entries = w.list().unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(
+        (&entries[0].path, entries[0].id),
+        (&article.path, Some(article.id))
+    );
+    assert_eq!(entries[1].path, "folder/b.MARKDOWN");
+    assert_eq!(entries[1].id, None);
+    assert!(entries[1].modified_ms > 0);
+    assert_eq!(
+        w.db.query_row("SELECT count(*) FROM article", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+}

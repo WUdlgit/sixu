@@ -49,3 +49,8 @@ pub fn change_writing(app: AppHandle, id: i64, changes: Vec<Change>) -> Result<V
 pub fn article_context(app: AppHandle, id: i64) -> Result<Context, String> {
     run(app, |w| w.context(id))
 }
+
+#[tauri::command]
+pub fn list_articles(app: AppHandle) -> Result<Vec<super::workspace::ArticleEntry>, String> {
+    run(app, Workspace::list)
+}
