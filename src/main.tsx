@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 
+import { EditorHost } from "./editor/host";
+
 function Host() {
   const [path, setPath] = useState("");
   const [result, setResult] = useState("");
@@ -16,6 +18,6 @@ function Host() {
       setResult(String(error));
     }
   }
-  return <><h1>阶段 1 验收</h1><p>{path}</p><button onClick={save}>写入验收设置</button><p role="status">{result}</p></>;
+  return <><section aria-label="桌面壳验收"><h2>桌面壳验收</h2><p>{path}</p><button onClick={save}>写入验收设置</button><p role="status">{result}</p></section><EditorHost/></>;
 }
 createRoot(document.getElementById("root")!).render(<Host />);

@@ -77,3 +77,17 @@ Windows Release 验收使用阶段 3 的自建数据。逐字节比较正文、�
     cargo test --offline --locked --release --manifest-path src-tauri/Cargo.toml
     cargo build --offline --locked --release --manifest-path src-tauri/Cargo.toml --bin sixu-backup --bin sixu-import
     python -B -X utf8 tests/phase4_backup.py src-tauri/target/release
+
+## 阶段 5 · Markdown 编辑器内核（2026-11-23）
+
+选型定为 CodeMirror 6。主窗口的无样式验收宿主接入 Rust 的 create_article、open_article、save_article。输入工作区相对路径即可新建或打开文章。支持原生中文组合输入、UTF-16 选区、撤销、标题定位、保存和重开。标题按 Markdown 语法树识别，支持 ATX 和 Setext，代码围栏内的文本不会进入标题列表。
+
+磁盘正文保留 UTF-8 BOM 和原有行结束符。视图用单个位置表示每处换行，保存时在原文上应用编辑变更；新插入的换行沿用原稿首个换行样式。未编辑时直接返回原文。Rust 继续校验版本；写入失败时保留编辑状态。窗口关闭、托盘退出、新建和切换文件共用未保存确认，提供继续编辑、保存并继续、放弃修改。
+
+Windows 实机验收使用独立 Release EXE 和临时工作区。系统输入法接收普通虚拟键 nihao 和空格，页面收到内容为“你好”的 compositionend。最终构建另用 WebView2 输入协议验证预编辑、取消、候选提交和撤销；该构建重试系统按键时遇到前台焦点保护，因此两次结果分开记录。带 BOM 和混合 CRLF/LF 的旧稿无编辑保存后逐字节一致；追加文字后，原稿字节仍为完整前缀。实测标题选区、关闭前保存、取消托盘退出、放弃修改切换文件，以及外部改写后的关闭保存冲突。9 项 Rust 回归通过。
+
+    npm run desktop
+    python -B -X utf8 tests/phase5_editor.py src-tauri/target/release/sixu-writer.exe
+    python -B -X utf8 tests/phase5_editor.py src-tauri/target/release/sixu-writer.exe --native-ime
+
+后一条命令需要启用中文输入法并能聚焦测试窗口。Windows 验收脚本依赖 pywin32 和 websockets。阶段 6 待确认。

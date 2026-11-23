@@ -118,7 +118,11 @@ fn main() {
                 .menu(&menu)
                 .on_menu_event(|app, event| {
                     if event.id().as_ref() == "quit" {
-                        app.exit(0);
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                            let _ = window.close();
+                        }
                     } else if let Some(window) = app.get_webview_window("main") {
                         let result = match event.id().as_ref() {
                             "show" => window
