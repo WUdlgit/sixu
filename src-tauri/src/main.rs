@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod commands;
 mod workspace;
 mod writing;
@@ -54,10 +55,13 @@ fn imported_workspace() -> Result<Option<PathBuf>, String> {
 }
 fn main() {
     tauri::Builder::default()
+        .manage(ai::Active::default())
         .manage(WritingRoot(
             imported_workspace().expect("打开旁路工作区失败"),
         ))
         .invoke_handler(tauri::generate_handler![
+            ai::stream_ai,
+            ai::cancel_ai,
             data_directory,
             save_probe_setting,
             commands::create_article,

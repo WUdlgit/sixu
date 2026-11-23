@@ -91,3 +91,17 @@ Windows 实机验收使用独立 Release EXE 和临时工作区。系统输入�
     python -B -X utf8 tests/phase5_editor.py src-tauri/target/release/sixu-writer.exe --native-ime
 
 后一条命令需要启用中文输入法并能聚焦测试窗口。Windows 验收脚本依赖 pywin32 和 websockets。阶段 6 待确认。
+
+## 阶段 6 · AI 流式对话与修改确认（2026-11-23）
+
+测试窗口支持围绕当前文章连续讨论，也可选择一段正文、输入改写要求，逐段预览模型返回的文字。讨论完成后，问题和回答在同一事务中写入 SQLite。取消、断流或请求失败时不会留下半轮讨论。
+
+改写只发送所选原文和指令。拒绝会丢弃提案。接受时重新检查编辑器、文稿版本和选区。对已保存的文稿只替换目标范围，对已有未保存修改的文稿只更新草稿，由用户决定何时保存。
+
+运行时通过进程环境设置 SIXU_AI_BASE_URL、SIXU_AI_MODEL 和可选的 SIXU_AI_API_KEY，使用兼容 Chat Completions 的流式接口。真实验收经授权在临时测试进程中读取旧版当前模型配置，仅发送自造短句。
+
+Windows Release 验收覆盖分块显示、连续讨论、取消、提前断流、HTTP 失败、拒绝、编辑冲突及精确替换。真实模型返回“河面起雾了。”，接受后仅替换第二处“小河上有雾。”。整份测试文件与预期字节一致，保留第一处原句、BOM、混合换行和表情。11 项 Rust Release 回归通过。
+
+    python -B -X utf8 tests/phase6_ai.py src-tauri/target/release/sixu-writer.exe
+
+真实连接验收使用同一命令附加 --real，会读取本机旧版模型配置并产生一次真实请求。

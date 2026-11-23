@@ -6,7 +6,18 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 export interface Article { id: number; path: string; version: string; text: string }
 
 // CodeMirror counts one UTF-16 position per line break. Disk text may use two.
+export interface EditTarget {
+  editor: SourceEditor;
+  generation: number;
+  version: string;
+  from: number;
+  to: number;
+  original: string;
+}
+
 export class SourceEditor {
+  readonly sessionId = crypto.randomUUID();
+  generation = 0;
   readonly view: EditorView;
   private readonly original: Text;
   private readonly offsets: number[] = [0];
@@ -38,7 +49,7 @@ export class SourceEditor {
         keymap.of([{key:"Mod-s", run: view => { if (!view.composing) save(); return true; }},
           ...historyKeymap, ...defaultKeymap]),
         EditorView.updateListener.of(update => {
-          if (update.docChanged) this.changes = this.changes.compose(update.changes);
+          if (update.docChanged) { this.generation++; this.changes = this.changes.compose(update.changes); }
           if (update.docChanged || update.selectionSet) refresh(update.docChanged);
         }),
       ],
@@ -58,6 +69,21 @@ export class SourceEditor {
       previous = this.rawOffset(to);
     });
     return output + this.body.slice(previous);
+  }
+  captureTarget(): EditTarget {
+    const {from,to}=this.view.state.selection.main;
+    return {editor:this, generation:this.generation,version:this.version,from,to,original:this.view.state.sliceDoc(from,to)};
+  }
+  replacementText(target: EditTarget, replacement: string) {
+    const raw=this.serialize();
+    const body=raw.slice(this.bom.length);
+    const starts=[this.bom.length];
+    for(const match of body.matchAll(/\r\n|\r|\n/g)) starts.push(this.bom.length+match.index!+match[0].length);
+    const offset=(pos:number)=>{
+      const line=this.view.state.doc.lineAt(pos);
+      return starts[line.number-1]+pos-line.from;
+    };
+    return raw.slice(0,offset(target.from))+replacement.replace(/\n/g,this.newline)+raw.slice(offset(target.to));
   }
   markSaved(result: Article, doc: Text) { this.saved = doc; this.savedBytesAsText = result.text; this.version = result.version; }
   undo() { undo(this.view); this.view.focus(); }

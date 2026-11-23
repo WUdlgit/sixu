@@ -4,14 +4,18 @@ use super::{
 };
 use tauri::{AppHandle, Manager};
 
+pub(crate) fn writing_root(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    match &app.state::<super::WritingRoot>().0 {
+        Some(path) => Ok(path.clone()),
+        None => app.path().app_data_dir().map_err(|e| e.to_string()),
+    }
+}
+
 fn run<T>(
     app: AppHandle,
     call: impl FnOnce(&mut Workspace) -> Result<T, super::workspace::Error>,
 ) -> Result<T, String> {
-    let dir = match &app.state::<super::WritingRoot>().0 {
-        Some(path) => path.clone(),
-        None => app.path().app_data_dir().map_err(|e| e.to_string())?,
-    };
+    let dir = writing_root(&app)?;
     Workspace::load(&dir)
         .and_then(|mut w| call(&mut w))
         .map_err(|e| e.to_string())

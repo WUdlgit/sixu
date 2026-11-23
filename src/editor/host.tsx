@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { SourceEditor, type Article } from "./document";
 
+import { AiPanel, type Proposal } from "./ai-panel";
+
 type Intent = {kind:"quit"} | {kind:"open"|"create";path:string};
 
 export function EditorHost() {
@@ -43,6 +45,30 @@ export function EditorHost() {
     const result=await invoke<Article>("save_article",{id:editor.article.id,version:editor.version,text:editor.serialize()});
     editor.markSaved(result,doc);
     setMessage("已保存");
+  }
+  async function acceptProposal(p:Proposal):Promise<string> {
+    const editor=current.current;
+    if(!editor || editor!==p.editor || editor.generation!==p.generation || editor.version!==p.version)
+      throw new Error("原文已变化，请重新生成修改。");
+    if(locked.current || pending.current || editor.view.composing)throw new Error("请在当前操作结束后重新确认。");
+    locked.current=true;
+    parent.current!.inert=true;
+    refresh();
+    try {
+      // Preserve previously unsaved edits as a draft, including when accepting an AI edit.
+      const wasDirty=editor.dirty;
+      let saved:Article|undefined;
+      if(wasDirty){
+        const disk=await invoke<Article>("open_article",{path:editor.article.path});
+        if(disk.id!==editor.article.id || disk.version!==p.version)throw new Error("磁盘原文已变化，请重新打开并生成修改。");
+      } else {
+        saved=await invoke<Article>("save_article",{id:editor.article.id,version:p.version,
+          text:editor.replacementText(p,p.replacement)});
+      }
+      editor.view.dispatch({changes:{from:p.from,to:p.to,insert:p.replacement}});
+      if(saved)editor.markSaved(saved,editor.view.state.doc);
+      return wasDirty?"已应用到未保存草稿":"已应用并保存选区修改";
+    }finally{locked.current=false;parent.current!.inert=false;refresh();}
   }
   function saveCurrent() {
     const e=current.current;
@@ -101,6 +127,7 @@ export function EditorHost() {
     {headings.map(h=><button key={h.pos} onClick={()=>editor?.jump(h.pos)}>{h.title}</button>)}
     {range && <p aria-label="选区">选区 {range.from}–{range.to}</p>}
     <p role="status">{message}</p>
+    {editor && <AiPanel key={editor.sessionId} editor={editor} disabled={disabled} accept={acceptProposal}/>}
     <dialog ref={dialog} aria-labelledby="unsaved-title" onCancel={event=>{event.preventDefault();resolve("cancel");}}>
       <h2 id="unsaved-title">保存当前文章的修改？</h2>
       <button autoFocus disabled={locked.current} onClick={()=>resolve("cancel")}>继续编辑</button>
