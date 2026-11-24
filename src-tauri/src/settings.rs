@@ -173,6 +173,39 @@ pub fn save_ai_settings(
     save(&directory(&app), base_url, model, api_key).map_err(|e| e.to_string())
 }
 
+const UI_LAYOUT_KEY: &str = "ui_layout";
+
+fn read_layout(dir: &Path) -> Result<Option<String>> {
+    if !dir.join("settings.sqlite3").is_file() {
+        return Ok(None);
+    }
+    value(&db(dir)?, UI_LAYOUT_KEY)
+}
+
+fn write_layout(dir: &Path, state: &str) -> Result<()> {
+    let conn = db(dir)?;
+    if state.trim().is_empty() {
+        conn.execute("DELETE FROM settings WHERE key=?", [UI_LAYOUT_KEY])?;
+    } else {
+        conn.execute(
+            "INSERT OR REPLACE INTO settings VALUES (?,?)",
+            [UI_LAYOUT_KEY, state],
+        )?;
+    }
+    Ok(())
+}
+
+/// 读取持久化在设置库中的多窗格布局 JSON；未保存过时返回 None。
+#[tauri::command]
+pub fn get_layout_state(app: AppHandle) -> std::result::Result<Option<String>, String> {
+    read_layout(&directory(&app)).map_err(|e| e.to_string())
+}
+
+/// 将多窗格布局 JSON 写入设置库；传空串时清除已存布局。
+#[tauri::command]
+pub fn save_layout_state(app: AppHandle, state: String) -> std::result::Result<(), String> {
+    write_layout(&directory(&app), &state).map_err(|e| e.to_string())
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,5 +282,15 @@ mod tests {
             AppPaths::resolve(app_data.path().to_path_buf(), Some(cli_restored.clone())).unwrap();
         assert_eq!(restore_paths.workspace, cli_restored);
         assert_eq!(restore_paths.settings, cli_restored);
+    }
+    #[test]
+    fn layout_state_roundtrip_and_clear() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(read_layout(dir.path()).unwrap(), None);
+        let payload = r#"{"panes":["editor","materials"],"weights":[0.6,0.4],"drawerOpen":true}"#;
+        write_layout(dir.path(), payload).unwrap();
+        assert_eq!(read_layout(dir.path()).unwrap().as_deref(), Some(payload));
+        write_layout(dir.path(), "").unwrap();
+        assert_eq!(read_layout(dir.path()).unwrap(), None);
     }
 }

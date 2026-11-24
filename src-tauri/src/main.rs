@@ -51,6 +51,8 @@ fn main() {
             commands::list_articles,
             settings::get_ai_settings,
             settings::save_ai_settings,
+            settings::get_layout_state,
+            settings::save_layout_state,
             maintenance::import_legacy_backup,
             maintenance::list_backups,
             maintenance::create_backup_now,

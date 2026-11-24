@@ -7,7 +7,11 @@ import { AiPanel, type Proposal } from "./ai-panel";
 
 type Intent = {kind:"quit"} | {kind:"open"|"create";path:string};
 
-export function EditorHost() {
+export function EditorHost({
+  onStatusChange,
+}: {
+  onStatusChange?: (status: { path: string; dirty: boolean }) => void;
+} = {}) {
   const parent = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const current = useRef<SourceEditor | null>(null);
@@ -113,6 +117,11 @@ export function EditorHost() {
   }
 
   const editor=current.current, range=editor?.view.state.selection.main;
+  const activePath = editor?.article.path ?? "";
+  const activeDirty = editor?.dirty ?? false;
+  useEffect(() => {
+    onStatusChange?.({ path: activePath, dirty: activeDirty });
+  }, [activePath, activeDirty, onStatusChange]);
   const disabled=!ready || locked.current;
   return <section aria-label="编辑器验收">
     <h1>Markdown 编辑器验收</h1>

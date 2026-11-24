@@ -1,0 +1,118 @@
+/* Dan Koe Eden 风格纯深色设计令牌：炭黑与哑光灰分层、1px 低对比度边框、克制强调色 */
+:root {
+  color-scheme: dark;
+
+  /* 背景层级（由深至浅） */
+  --bg-base: #0a0a0b;
+  --bg-rail: #0d0d0f;
+  --bg-surface: #111113;
+  --bg-elevated: #161619;
+  --bg-card: #1a1a1e;
+  --bg-interactive: #222227;
+  --bg-input: #0e0e11;
+
+  /* 文本层级 */
+  --text-primary: #ececef;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  /* 1px 低对比度边框 */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-active: rgba(228, 228, 231, 0.34);
+
+  /* 克制强调与语义状态色 */
+  --accent: #e4e4e7;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-focus: #8fa3ff;
+  --accent-focus-ring: rgba(143, 163, 255, 0.35);
+
+  --status-saved: #6ee7b7;
+  --status-dirty: #f59e0b;
+  --status-running: #93c5fd;
+  --status-danger: #f87171;
+
+  /* 字体栈（本地系统字体，无外部网络字体依赖） */
+  --font-sans: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
+
+  /* 字号刻度 */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13.5px;
+  --text-md: 15px;
+  --text-lg: 18px;
+
+  /* 间距刻度 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 圆角 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* 阴影（纯深色克制层次） */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
+
+  /* 动效时长与缓动 */
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* 外壳固定尺寸 */
+  --rail-width: 48px;
+  --drawer-width: 236px;
+  --statusbar-height: 28px;
+  --pane-header-height: 38px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}
