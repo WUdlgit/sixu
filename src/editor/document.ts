@@ -4,6 +4,13 @@ import { defaultKeymap, history, historyKeymap, undo } from "@codemirror/command
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 
 export interface Article { id: number; path: string; version: string; text: string }
+// Count Unicode scalars in logical editor text, including spaces and line breaks.
+export function countDocumentStats(text: string) {
+  const body = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const chineseWords = body.match(/\p{Script=Han}/gu)?.length ?? 0;
+  const englishWords = body.match(/\p{Script=Latin}[\p{Script=Latin}\p{M}]*(['’]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*/gu)?.length ?? 0;
+  return {chineseWords, englishWords, words: chineseWords + englishWords, characters: Array.from(body).length};
+}
 export interface HeadingItem { pos: number; level: number; title: string }
 
 // CodeMirror counts one UTF-16 position per line break. Disk text may use two.
@@ -81,6 +88,16 @@ export class SourceEditor {
   captureTarget(): EditTarget {
     const {from,to}=this.view.state.selection.main;
     return {editor:this, generation:this.generation,version:this.version,from,to,original:this.view.state.sliceDoc(from,to)};
+  }
+  insertAtCursor(text: string, target: EditTarget = this.captureTarget()): boolean {
+    const {state} = this.view;
+    const current = state.selection.main;
+    if (!text || this.view.composing || state.readOnly || !state.facet(EditorView.editable) ||
+        target.editor !== this || target.version !== this.version || target.generation !== this.generation ||
+        state.selection.ranges.length !== 1 || !current.empty ||
+        current.from !== target.from || current.to !== target.to) return false;
+    this.view.dispatch(state.replaceSelection(text.replace(/\r\n?/g, "\n")), {userEvent: "input.paste"});
+    return true;
   }
   replacementText(target: EditTarget, replacement: string) {
     const raw=this.serialize();

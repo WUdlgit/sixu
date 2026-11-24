@@ -5,6 +5,7 @@ mod catalog;
 mod commands;
 mod maintenance;
 mod preferences;
+mod resume;
 mod settings;
 mod workspace;
 mod writing;
@@ -55,6 +56,8 @@ fn main() {
             catalog::list_all_sources,
             catalog::batch_link_sources,
             catalog::source_highlights_all,
+            resume::get_resume_state,
+            resume::save_resume_state,
             preferences::list_memories,
             preferences::save_memory,
             preferences::delete_memory,

@@ -47,7 +47,7 @@ pub struct Workspace {
     db: Connection,
 }
 
-fn checked_path(root: &Path, rel: &str, parents: bool) -> Result<PathBuf> {
+pub(crate) fn checked_path(root: &Path, rel: &str, parents: bool) -> Result<PathBuf> {
     let parts: Vec<_> = rel.split('/').collect();
     let mut target = root.to_path_buf();
     for (i, part) in parts.iter().enumerate() {

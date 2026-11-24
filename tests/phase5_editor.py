@@ -181,6 +181,12 @@ def verify(exe, native):
                 return next((t["webSocketDebuggerUrl"] for t in tabs if t["type"]=="page" and "tauri.localhost" in t["url"]),None)
             with connect(wait(target),proxy=None) as ws:
                 p=WebView(ws)
+                repo = Path(__file__).resolve().parents[1]
+                kernel_test = subprocess.check_output(
+                    [repo / "node_modules/@esbuild/win32-x64/esbuild.exe",
+                     "tests/phase8_editor_kernel.ts", "--bundle", "--format=iife"],
+                    cwd=repo, encoding="utf-8")
+                p.js(kernel_test)
                 p.open_article("旧稿.md")
                 wait(lambda:p.js("!!document.querySelector('.cm-content')"))
                 p.button("保存正文")
