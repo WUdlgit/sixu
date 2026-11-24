@@ -11,6 +11,10 @@ export function countDocumentStats(text: string) {
   const englishWords = body.match(/\p{Script=Latin}[\p{Script=Latin}\p{M}]*(['’]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*/gu)?.length ?? 0;
   return {chineseWords, englishWords, words: chineseWords + englishWords, characters: Array.from(body).length};
 }
+export interface Citation {
+  kind: "source" | "answer";
+  origin: string;
+}
 export interface HeadingItem { pos: number; level: number; title: string }
 
 // CodeMirror counts one UTF-16 position per line break. Disk text may use two.
@@ -89,14 +93,26 @@ export class SourceEditor {
     const {from,to}=this.view.state.selection.main;
     return {editor:this, generation:this.generation,version:this.version,from,to,original:this.view.state.sliceDoc(from,to)};
   }
-  insertAtCursor(text: string, target: EditTarget = this.captureTarget()): boolean {
+  insertAtCursor(text: string, target: EditTarget = this.captureTarget(), citation?: Citation): boolean {
     const {state} = this.view;
     const current = state.selection.main;
     if (!text || this.view.composing || state.readOnly || !state.facet(EditorView.editable) ||
         target.editor !== this || target.version !== this.version || target.generation !== this.generation ||
         state.selection.ranges.length !== 1 || !current.empty ||
         current.from !== target.from || current.to !== target.to) return false;
-    this.view.dispatch(state.replaceSelection(text.replace(/\r\n?/g, "\n")), {userEvent: "input.paste"});
+    let insertion = text.replace(/\r\n?/g, "\n");
+    if (citation) {
+      const origin = citation.origin.replace(/\s+/gu, " ").trim();
+      if (!origin || !text.trim()) return false;
+      const label = citation.kind === "source" ? "素材出处" : "AI 回答出处";
+      const quote = insertion.split("\n").map(line => line ? "> " + line : ">").join("\n");
+      const before = state.sliceDoc(Math.max(0, current.from - 2), current.from);
+      const after = state.sliceDoc(current.from, Math.min(state.doc.length, current.from + 2));
+      const prefix = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+      const suffix = !after || after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+      insertion = prefix + quote + "\n>\n> —— " + label + "：" + origin + suffix;
+    }
+    this.view.dispatch(state.replaceSelection(insertion), {userEvent: "input.paste"});
     return true;
   }
   replacementText(target: EditTarget, replacement: string) {
