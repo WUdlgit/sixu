@@ -41,12 +41,14 @@ pub fn receipt_name(path: &Path) -> &'static str {
 pub fn directory(app: &AppHandle) -> PathBuf {
     app.state::<AppPaths>().settings.clone()
 }
-fn db(dir: &Path) -> Result<Connection> {
+pub(crate) fn db(dir: &Path) -> Result<Connection> {
     std::fs::create_dir_all(dir)?;
     let conn = Connection::open(dir.join("settings.sqlite3"))?;
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
     )?;
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY AUTOINCREMENT,body TEXT NOT NULL, enabled INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS prompt(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,body TEXT NOT NULL,scene TEXT NOT NULL CHECK(scene IN ('chat','edit')));")?;
     Ok(conn)
 }
 fn value(conn: &Connection, key: &str) -> Result<Option<String>> {

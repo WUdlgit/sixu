@@ -4,6 +4,7 @@ mod ai;
 mod catalog;
 mod commands;
 mod maintenance;
+mod preferences;
 mod settings;
 mod workspace;
 mod writing;
@@ -54,6 +55,12 @@ fn main() {
             catalog::list_all_sources,
             catalog::batch_link_sources,
             catalog::source_highlights_all,
+            preferences::list_memories,
+            preferences::save_memory,
+            preferences::delete_memory,
+            preferences::list_prompts,
+            preferences::save_prompt,
+            preferences::delete_prompt,
             settings::get_ai_settings,
             settings::save_ai_settings,
             settings::get_layout_state,

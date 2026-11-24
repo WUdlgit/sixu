@@ -24,6 +24,10 @@ pub struct Request {
     mode: Mode,
     prompt: String,
     context: String,
+    #[serde(default, rename = "includeMemories")]
+    include_memories: bool,
+    #[serde(rename = "promptId")]
+    prompt_id: Option<i64>,
 }
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", content = "text", rename_all = "snake_case")]
@@ -290,6 +294,9 @@ pub async fn stream_ai(
             "根据要求改写选区。仅输出替换原文的 Markdown 文本，不添加解释或外层代码围栏。"
         }
     };
+    let scene = if request.mode == Mode::Chat { "chat" } else { "edit" };
+    let system = crate::preferences::system_text(&crate::settings::directory(&app),system,scene,request.include_memories,request.prompt_id)
+        .map_err(|e| e.to_string())?;
     let mut messages = vec![json!({"role":"system","content":system})];
     if request.mode == Mode::Chat {
         for (_, role, body) in rows {
