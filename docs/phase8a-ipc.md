@@ -90,3 +90,18 @@ path 相对活动工作区 articles，子目录用 / 分隔，沿用正文路径
 ## 存储兼容
 
 写作库从版本 1、2 事务升级至 3，为新素材登记创建时间。已经存在的旧素材不推算日期。备份容器沿用阶段 4 格式，本版识别写作库 1 至 3。升级后的工作区应使用本版或支持版本 3 的程序打开。记忆、模板与续写状态存入 settings.sqlite3；旧设置键保留。导入工作区沿用应用设置目录，恢复工作区沿用恢复目录中的设置库。
+
+## 引用与素材采集补充
+
+带出处插入可调用 `editor.insertAtCursor(text, target, {kind:"source", origin:"书名，第 12 页"})`。AI 回答使用 `kind:"answer"`，origin 可写讨论标题与消息编号。同步操作可将 target 传作 undefined；异步采集应先 captureTarget。引用正文、出处、段落边界合为一次可撤销事务。出处中的换行折叠为空格。空出处或空白引文返回 false。省略第三个参数沿用普通文本插入。
+
+| IPC 命令 | 参数 | 成功结果 |
+|---|---|---|
+| fetch_url_text | `{url:string}`，公网 HTTP(S) 地址 | `{text:string, origin:string}`，origin 为最终网址 |
+| extract_file_text | `{path:string}`，本机盘符绝对路径，扩展名 .md、.markdown、.txt 或 .pdf | `{text:string, origin:string}`，origin 为输入路径 |
+
+命令只返回提取结果。调用方可预填素材草稿，再沿用现有素材保存接口。失败时保留原链接或文件出处及已有草稿，允许手动粘贴。将结果作为普通文本处理。HTML 经 Windows HtmlUtilities 转为可见文本，页面导航等也可能出现；依赖脚本加载的文章可能只有页面提示语。Markdown 返回可编辑源文本。网页及文本文件支持 UTF-8（可带 BOM）或带 BOM 的 UTF-16。抓取使用直连，每次重定向重新校验公网地址。整次请求限时 25 秒，输入网页、文本与提取结果各限 4 MiB。
+
+PDF 输入最多 32 MiB，调用本机 Program Files 下 Poppler 或 Git for Windows 自带的 pdftotext（查找 poppler/Library/bin、poppler/bin、Git/mingw64/bin）。仅提取已有文字层，转换器执行限时 10 秒。应用安装包未捆绑转换器。
+
+错误为 IPC reject 的字符串。INVALID_URL / PUBLIC_URL_REQUIRED / TOO_MANY_REDIRECTS 表示网址格式、目的地址或跳转次数不符合要求；INVALID_PATH / READ_FAILED 表示本地路径或读取失败；FETCH_FAILED 表示网络或 HTTP 失败；UNSUPPORTED_TYPE / UNSUPPORTED_ENCODING 表示格式或编码不支持；TOO_LARGE / TIMEOUT 表示超过资源限制；NO_TEXT 表示没有非空白文本；CONVERTER_UNAVAILABLE / EXTRACTION_FAILED 表示转换器缺失或转换失败。

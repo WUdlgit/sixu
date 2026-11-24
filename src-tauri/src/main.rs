@@ -4,6 +4,7 @@ mod ai;
 mod catalog;
 mod commands;
 mod maintenance;
+mod acquisition;
 mod preferences;
 mod resume;
 mod settings;
@@ -51,6 +52,8 @@ fn main() {
     tauri::Builder::default()
         .manage(ai::Active::default())
         .invoke_handler(tauri::generate_handler![
+            acquisition::fetch_url_text,
+            acquisition::extract_file_text,
             commands::list_articles,
             catalog::search_workspace,
             catalog::list_all_sources,

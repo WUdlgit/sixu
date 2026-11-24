@@ -117,6 +117,41 @@ def run(exe, real):
                         # Exercise the public desktop IPC against this disposable restored workspace.
                         def invoke(command, **args):
                             return p.js(f"window.__TAURI_INTERNALS__.invoke({json.dumps(command)}, {json.dumps(args)})")
+                        text_file = root / "示例.txt"
+                        text_file.write_text("引用素材😀", encoding="utf-16")
+                        assert invoke("extract_file_text", path=str(text_file)) == {
+                            "text":"引用素材😀", "origin":str(text_file)}
+                        if (Path(os.environ["ProgramFiles"]) / "Git/mingw64/bin/pdftotext.exe").is_file():
+                            pdf = root / "示例.pdf"
+                            # Build a one-page text-layer PDF with valid cross-reference offsets.
+                            stream = b"BT /F1 12 Tf 20 50 Td (Citation fixture) Tj ET"
+                            objects = [
+                                b"<< /Type /Catalog /Pages 2 0 R >>",
+                                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+                                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+                                b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+                            ]
+                            data = bytearray(b"%PDF-1.4\n")
+                            offsets = []
+                            for index, obj in enumerate(objects, 1):
+                                offsets.append(len(data))
+                                data.extend(b"%d 0 obj\n" % index + obj + b"\nendobj\n")
+                            start = len(data)
+                            data.extend(b"xref\n0 6\n0000000000 65535 f \n")
+                            for offset in offsets:
+                                data.extend(b"%010d 00000 n \n" % offset)
+                            data.extend(b"trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n%d\n%%%%EOF\n" % start)
+                            pdf.write_bytes(data)
+                            assert invoke("extract_file_text", path=str(pdf))["text"].strip() == "Citation fixture"
+                        if os.environ.get("SIXU_QA_PUBLIC_WEB") == "1":
+                            assert "Example Domain" in invoke("fetch_url_text", url="https://example.com/")["text"]
+                        try:
+                            invoke("fetch_url_text", url="http://127.0.0.1")
+                        except RuntimeError as error:
+                            assert "PUBLIC_URL_REQUIRED" in str(error)
+                        else:
+                            raise AssertionError("本机地址应返回可回退的错误")
                         article = invoke("list_articles")[0]["id"]
                         memory = invoke("save_memory", body="简短", enabled=True)
                         template = invoke("save_prompt", name="校订", body="保留引文", scene="edit")
