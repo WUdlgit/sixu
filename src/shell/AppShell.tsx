@@ -1,10 +1,11 @@
 /**
- * 思序正式桌面应用外壳（阶段 7b）：
- * 协调左侧极简导航、可折叠文稿/大纲抽屉、1～3 并排多窗格容器、布局持久化与底部状态栏。
+ * 思序正式桌面应用外壳（阶段 7b + 7c）：
+ * 协调左侧极简导航、文稿与大纲抽屉、1～3 并排多窗格容器、专注模式、
+ * 统一编辑器会话与未保存退出拦截，以及底部状态栏。
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EditorHost } from "../editor/host";
+import { useEditorSession } from "../editor/useEditorSession";
 import {
   PANE_META,
   addPane,
@@ -27,6 +28,7 @@ import {
   saveLayoutState,
   type ArticleEntry,
 } from "../layout/storage";
+import { EditorPane } from "./EditorPane";
 import { PaneWorkspace } from "./PaneWorkspace";
 import { Sidebar } from "./Sidebar";
 import { StatusBar, type AiRunStatus } from "./StatusBar";
@@ -35,15 +37,12 @@ export function AppShell() {
   const [layout, setLayout] = useState<LayoutState>(() => createDefaultLayout());
   const [hydrated, setHydrated] = useState(false);
   const [navSection, setNavSection] = useState<NavSection>("articles");
+  const [focusMode, setFocusMode] = useState(false);
+  const [creatingOpen, setCreatingOpen] = useState(false);
 
   const [articles, setArticles] = useState<ArticleEntry[]>([]);
   const [articlesLoading, setArticlesLoading] = useState(true);
   const [articlesError, setArticlesError] = useState("");
-
-  const [articleStatus, setArticleStatus] = useState<{ path: string; dirty: boolean }>({
-    path: "",
-    dirty: false,
-  });
   const [aiStatus] = useState<AiRunStatus>("idle");
   const [latestBackup, setLatestBackup] = useState<string | null>(null);
 
@@ -58,6 +57,8 @@ export function AppShell() {
       .catch((error) => setArticlesError(String(error)))
       .finally(() => setArticlesLoading(false));
   }, []);
+
+  const session = useEditorSession(refreshArticles);
 
   // 启动时从设置库恢复布局、加载工作区文稿与最近备份时间
   useEffect(() => {
@@ -78,7 +79,7 @@ export function AppShell() {
     };
   }, [refreshArticles]);
 
-  // 布局变更后防抖写入 settings.sqlite3（拖动分隔条时避免高频落盘）
+  // 布局变更后防抖写入 settings.sqlite3
   useEffect(() => {
     if (!hydrated) return;
     if (saveTimerRef.current !== null) {
@@ -94,7 +95,7 @@ export function AppShell() {
     };
   }, [layout, hydrated]);
 
-  // 键盘在窗格间切换焦点：Alt+1/2/3、F6 / Shift+F6、Ctrl+Alt+ArrowLeft/Right
+  // 全局键盘快捷键：专注模式（Ctrl+Shift+F / Esc）、窗格焦点切换（Alt+1/2/3、F6、Ctrl+Alt+←/→）
   useEffect(() => {
     function moveFocusToPane(index: number) {
       const target = paneRefs.current[index];
@@ -108,6 +109,20 @@ export function AppShell() {
     }
 
     function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        setFocusMode((prev) => !prev);
+        return;
+      }
+
+      if (event.key === "Escape" && focusMode && !session.dialogRef.current?.open) {
+        event.preventDefault();
+        setFocusMode(false);
+        return;
+      }
+
+      if (focusMode) return;
+
       if (event.altKey && !event.ctrlKey && !event.metaKey && ["1", "2", "3"].includes(event.key)) {
         const targetIndex = Number(event.key) - 1;
         setLayout((prev) => {
@@ -145,7 +160,7 @@ export function AppShell() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [focusMode, session.dialogRef]);
 
   const handleSelectNav = useCallback(
     (section: NavSection) => {
@@ -168,25 +183,43 @@ export function AppShell() {
     setLayout((prev) => setDrawer(prev, true, tab));
   }, []);
 
-  const handleStatusChange = useCallback(
-    (next: { path: string; dirty: boolean }) => {
-      setArticleStatus((prev) =>
-        prev.path === next.path && prev.dirty === next.dirty ? prev : next,
-      );
-      if (next.path) {
-        refreshArticles();
-      }
+  const ensureEditorPaneVisible = useCallback(() => {
+    setLayout((prev) => addPane(prev, "editor"));
+  }, []);
+
+  const handleOpenArticle = useCallback(
+    (path: string) => {
+      ensureEditorPaneVisible();
+      session.openArticle(path);
     },
-    [refreshArticles],
+    [ensureEditorPaneVisible, session],
   );
+
+  const handleCreateArticle = useCallback(
+    (path: string) => {
+      ensureEditorPaneVisible();
+      session.createArticle(path);
+    },
+    [ensureEditorPaneVisible, session],
+  );
+
+  const handleRequestNewArticle = useCallback(() => {
+    setFocusMode(false);
+    setNavSection("articles");
+    setLayout((prev) => setDrawer(prev, true, "articles"));
+    setCreatingOpen(true);
+  }, []);
 
   const renderPaneContent = useCallback(
     (kind: PaneKind) => {
       if (kind === "editor") {
         return (
-          <div className="legacy-editor-slot">
-            <EditorHost onStatusChange={handleStatusChange} />
-          </div>
+          <EditorPane
+            session={session}
+            focusMode={focusMode}
+            onToggleFocusMode={() => setFocusMode((prev) => !prev)}
+            onRequestNewArticle={handleRequestNewArticle}
+          />
         );
       }
 
@@ -201,47 +234,117 @@ export function AppShell() {
         </div>
       );
     },
-    [handleStatusChange],
+    [focusMode, handleRequestNewArticle, session],
   );
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-focus={focusMode}>
       <div className="app-body">
-        <Sidebar
-          navSection={navSection}
-          drawerOpen={layout.drawerOpen}
-          drawerTab={layout.drawerTab}
-          articles={articles}
-          articlesLoading={articlesLoading}
-          articlesError={articlesError}
-          currentArticlePath={articleStatus.path}
-          onSelectNav={handleSelectNav}
-          onToggleDrawer={handleToggleDrawer}
-          onSelectDrawerTab={handleSelectDrawerTab}
-          onRefreshArticles={refreshArticles}
-        />
+        {!focusMode && (
+          <Sidebar
+            navSection={navSection}
+            drawerOpen={layout.drawerOpen}
+            drawerTab={layout.drawerTab}
+            articles={articles}
+            articlesLoading={articlesLoading}
+            articlesError={articlesError}
+            currentArticlePath={session.articlePath}
+            headings={session.headings}
+            disabled={session.disabled}
+            creatingOpen={creatingOpen}
+            onSetCreatingOpen={setCreatingOpen}
+            onSelectNav={handleSelectNav}
+            onToggleDrawer={handleToggleDrawer}
+            onSelectDrawerTab={handleSelectDrawerTab}
+            onRefreshArticles={refreshArticles}
+            onOpenArticle={handleOpenArticle}
+            onCreateArticle={handleCreateArticle}
+            onRenameArticle={session.renameArticle}
+            onJumpHeading={(pos) => {
+              ensureEditorPaneVisible();
+              session.jumpToHeading(pos);
+            }}
+          />
+        )}
 
-        <PaneWorkspace
-          layout={layout}
-          paneRefs={paneRefs}
-          renderPaneContent={renderPaneContent}
-          onFocusPane={(index) => setLayout((prev) => focusPaneByIndex(prev, index))}
-          onAddPane={(kind) => setLayout((prev) => addPane(prev, kind))}
-          onClosePane={(index) => setLayout((prev) => closePane(prev, index))}
-          onReplacePane={(index, kind) => setLayout((prev) => replacePane(prev, index, kind))}
-          onResizePanes={(splitterIndex, deltaRatio) =>
-            setLayout((prev) => resizeAdjacentPanes(prev, splitterIndex, deltaRatio))
-          }
-        />
+        {focusMode ? (
+          <div className="focus-workspace" aria-label="专注写作区">
+            <EditorPane
+              session={session}
+              focusMode={true}
+              onToggleFocusMode={() => setFocusMode(false)}
+              onRequestNewArticle={handleRequestNewArticle}
+            />
+          </div>
+        ) : (
+          <PaneWorkspace
+            layout={layout}
+            paneRefs={paneRefs}
+            renderPaneContent={renderPaneContent}
+            onFocusPane={(index) => setLayout((prev) => focusPaneByIndex(prev, index))}
+            onAddPane={(kind) => setLayout((prev) => addPane(prev, kind))}
+            onClosePane={(index) => setLayout((prev) => closePane(prev, index))}
+            onReplacePane={(index, kind) => setLayout((prev) => replacePane(prev, index, kind))}
+            onResizePanes={(splitterIndex, deltaRatio) =>
+              setLayout((prev) => resizeAdjacentPanes(prev, splitterIndex, deltaRatio))
+            }
+          />
+        )}
       </div>
 
       <StatusBar
-        articlePath={articleStatus.path}
-        dirty={articleStatus.dirty}
+        articlePath={session.articlePath}
+        dirty={session.dirty}
         aiStatus={aiStatus}
         latestBackup={latestBackup}
-        paneCount={layout.panes.length}
+        paneCount={focusMode ? 1 : layout.panes.length}
       />
+
+      <dialog
+        ref={session.dialogRef}
+        className="app-dialog"
+        aria-labelledby="unsaved-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          session.resolveUnsaved("cancel");
+        }}
+      >
+        <h2 id="unsaved-title" className="app-dialog-title">
+          保存当前文章的修改？
+        </h2>
+        <p className="app-dialog-desc">
+          {session.articlePath
+            ? `「${session.articlePath}」存在尚未保存的修改。`
+            : "当前文章存在尚未保存的修改。"}
+        </p>
+        <div className="app-dialog-actions">
+          <button
+            type="button"
+            className="toolbar-btn"
+            autoFocus
+            disabled={session.locked}
+            onClick={() => session.resolveUnsaved("cancel")}
+          >
+            继续编辑
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-primary"
+            disabled={session.locked}
+            onClick={() => session.resolveUnsaved("save")}
+          >
+            保存并继续
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-danger"
+            disabled={session.locked}
+            onClick={() => session.resolveUnsaved("discard")}
+          >
+            放弃修改
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }

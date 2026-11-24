@@ -85,7 +85,7 @@ def run(exe, real):
                     return next((t["webSocketDebuggerUrl"] for t in tabs if t.get("type")=="page" and "tauri.localhost" in t["url"]),None)
                 with connect(wait(endpoint),proxy=None) as ws:
                     p=WebView(ws)
-                    wait(lambda:p.js("!!document.querySelector('input')"));p.path("短句.md");p.button("打开")
+                    p.open_article("短句.md")
                     wait(lambda:p.js("!!document.querySelector('textarea')"))
                     status="document.querySelector('section[aria-label=\"AI 写作验收\"] [role=status]').textContent"
                     def until(text,timeout=20):
@@ -133,7 +133,7 @@ def run(exe, real):
                         server.release.set();until("修改待确认")
                         p.button("接受修改");until("原文已变化")
                         assert path.read_bytes()==RAW and p.js("document.querySelector('.cm-content').innerText.includes('手改')")
-                        p.button("打开");p.button("放弃修改")
+                        p.open_article("短句.md");p.button("放弃修改")
                         wait(lambda:not p.js("document.querySelector('.cm-content').innerText.includes('手改')"))
                         select();send("stale disk",True);until("修改待确认")
                         path.write_bytes(b"external");p.button("接受修改")

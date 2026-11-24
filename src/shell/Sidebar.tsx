@@ -1,12 +1,15 @@
 /**
- * 左侧极简导航轨 + 可折叠抽屉（文稿与大纲 / 搜索占位 / 设置占位 / 导入与备份占位）。
+ * 左侧极简导航轨 + 可折叠抽屉（文稿列表/新建/重命名、大纲跳转、搜索/设置/导入备份占位）。
  */
 
+import { useState } from "react";
+import type { HeadingItem } from "../editor/document";
 import type { DrawerTab, NavSection } from "../layout/model";
 import type { ArticleEntry } from "../layout/storage";
 import {
   ArchiveIcon,
   FileIcon,
+  PlusIcon,
   SearchIcon,
   SettingsIcon,
   SidebarToggleIcon,
@@ -20,10 +23,18 @@ interface SidebarProps {
   articlesLoading: boolean;
   articlesError: string;
   currentArticlePath: string;
+  headings: HeadingItem[];
+  disabled: boolean;
+  creatingOpen: boolean;
+  onSetCreatingOpen: (open: boolean) => void;
   onSelectNav: (section: NavSection) => void;
   onToggleDrawer: () => void;
   onSelectDrawerTab: (tab: DrawerTab) => void;
   onRefreshArticles: () => void;
+  onOpenArticle: (path: string) => void;
+  onCreateArticle: (path: string) => void;
+  onRenameArticle: (id: number, nextPath: string) => Promise<boolean>;
+  onJumpHeading: (pos: number) => void;
 }
 
 function formatModifiedTime(ms: number): string {
@@ -41,11 +52,45 @@ export function Sidebar({
   articlesLoading,
   articlesError,
   currentArticlePath,
+  headings,
+  disabled,
+  creatingOpen,
+  onSetCreatingOpen,
   onSelectNav,
   onToggleDrawer,
   onSelectDrawerTab,
   onRefreshArticles,
+  onOpenArticle,
+  onCreateArticle,
+  onRenameArticle,
+  onJumpHeading,
 }: SidebarProps) {
+  const [newPath, setNewPath] = useState("");
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renamePath, setRenamePath] = useState("");
+
+  function handleCreateSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const trimmed = newPath.trim();
+    if (!trimmed) return;
+    onCreateArticle(trimmed);
+    setNewPath("");
+    onSetCreatingOpen(false);
+  }
+
+  async function handleRenameSubmit(event: React.FormEvent, id: number, originalPath: string) {
+    event.preventDefault();
+    const trimmed = renamePath.trim();
+    if (!trimmed || trimmed === originalPath) {
+      setRenamingId(null);
+      return;
+    }
+    const ok = await onRenameArticle(id, trimmed);
+    if (ok) {
+      setRenamingId(null);
+    }
+  }
+
   return (
     <>
       <nav className="nav-rail" aria-label="主导航">
@@ -133,20 +178,66 @@ export function Sidebar({
               </h2>
             )}
 
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="折叠侧边抽屉"
-              title="折叠侧边抽屉"
-              onClick={onToggleDrawer}
-            >
-              <SidebarToggleIcon />
-            </button>
+            <div className="drawer-header-actions">
+              {navSection === "articles" && drawerTab === "articles" && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="新建文稿"
+                  title="新建文稿"
+                  disabled={disabled}
+                  onClick={() => onSetCreatingOpen(!creatingOpen)}
+                >
+                  <PlusIcon />
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="折叠侧边抽屉"
+                title="折叠侧边抽屉"
+                onClick={onToggleDrawer}
+              >
+                <SidebarToggleIcon />
+              </button>
+            </div>
           </div>
 
           <div className="drawer-body">
             {navSection === "articles" && drawerTab === "articles" && (
               <>
+                {creatingOpen && (
+                  <form className="drawer-create-form" onSubmit={handleCreateSubmit}>
+                    <input
+                      className="inline-input"
+                      aria-label="新文稿路径"
+                      value={newPath}
+                      onChange={(e) => setNewPath(e.target.value)}
+                      placeholder="例如：草稿/第一章.md"
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") onSetCreatingOpen(false);
+                      }}
+                      autoFocus
+                    />
+                    <div className="drawer-create-actions">
+                      <button
+                        type="submit"
+                        className="toolbar-btn toolbar-btn-primary"
+                        disabled={disabled || !newPath.trim()}
+                      >
+                        新建
+                      </button>
+                      <button
+                        type="button"
+                        className="toolbar-btn"
+                        onClick={() => onSetCreatingOpen(false)}
+                      >
+                        取消
+                      </button>
+                    </div>
+                  </form>
+                )}
+
                 {articlesLoading && <p className="placeholder-card-text">正在读取工作区文稿…</p>}
                 {articlesError && (
                   <div className="placeholder-card">
@@ -161,40 +252,127 @@ export function Sidebar({
                   <div className="placeholder-card">
                     <p className="placeholder-card-title">空工作区</p>
                     <p className="placeholder-card-text">
-                      当前工作区还没有 Markdown 文稿。可在右侧正文窗格新建文章，或通过导入与备份迁移旧稿。
+                      当前工作区还没有 Markdown 文稿。点击右上角 + 新建一篇文稿，或通过导入与备份迁移旧稿。
                     </p>
                   </div>
                 )}
                 {!articlesLoading && !articlesError && articles.length > 0 && (
                   <ul className="article-list" aria-label="工作区文稿列表">
-                    {articles.map((item) => (
-                      <li
-                        key={item.path}
-                        className="article-item"
-                        data-active={currentArticlePath === item.path}
-                      >
-                        <span className="article-item-path" title={item.path}>
-                          {item.path}
-                        </span>
-                        <span className="article-item-meta">
-                          {item.id === null ? "未建档" : `#${item.id}`}
-                          {item.modified_ms > 0 ? ` · ${formatModifiedTime(item.modified_ms)}` : ""}
-                        </span>
-                      </li>
-                    ))}
+                    {articles.map((item) => {
+                      const isActive = currentArticlePath === item.path;
+                      const isRenaming = item.id !== null && renamingId === item.id;
+                      return (
+                        <li key={item.path} className="article-row" data-active={isActive}>
+                          {isRenaming && item.id !== null ? (
+                            <form
+                              className="drawer-rename-form"
+                              onSubmit={(e) => void handleRenameSubmit(e, item.id!, item.path)}
+                            >
+                              <input
+                                className="inline-input"
+                                aria-label="重命名路径"
+                                value={renamePath}
+                                onChange={(e) => setRenamePath(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Escape") setRenamingId(null);
+                                }}
+                                autoFocus
+                              />
+                              <div className="drawer-create-actions">
+                                <button
+                                  type="submit"
+                                  className="toolbar-btn toolbar-btn-primary"
+                                  disabled={disabled || !renamePath.trim()}
+                                >
+                                  确定
+                                </button>
+                                <button
+                                  type="button"
+                                  className="toolbar-btn"
+                                  onClick={() => setRenamingId(null)}
+                                >
+                                  取消
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <div className="article-item-wrap">
+                              <button
+                                type="button"
+                                className="article-item"
+                                data-active={isActive}
+                                disabled={disabled}
+                                onClick={() => onOpenArticle(item.path)}
+                              >
+                                <span className="article-item-path" title={item.path}>
+                                  {item.path}
+                                </span>
+                                <span className="article-item-meta">
+                                  {item.id === null ? "未建档" : `#${item.id}`}
+                                  {item.modified_ms > 0
+                                    ? ` · ${formatModifiedTime(item.modified_ms)}`
+                                    : ""}
+                                </span>
+                              </button>
+                              {item.id !== null && (
+                                <button
+                                  type="button"
+                                  className="article-rename-btn"
+                                  aria-label={`重命名 ${item.path}`}
+                                  title="重命名文稿"
+                                  disabled={disabled}
+                                  onClick={() => {
+                                    setRenamingId(item.id);
+                                    setRenamePath(item.path);
+                                  }}
+                                >
+                                  改名
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </>
             )}
 
             {navSection === "articles" && drawerTab === "outline" && (
-              <div className="placeholder-card">
-                <span className="placeholder-tag">阶段 7c 接入</span>
-                <p className="placeholder-card-title">文稿大纲</p>
-                <p className="placeholder-card-text">
-                  阶段 7c 将同步当前正文的 ATX / Setext 标题树，支持点击标题平滑定位至对应行。
-                </p>
-              </div>
+              <>
+                {!currentArticlePath ? (
+                  <div className="placeholder-card">
+                    <p className="placeholder-card-title">未打开文稿</p>
+                    <p className="placeholder-card-text">
+                      打开一篇 Markdown 文稿后，这里会实时列出 ATX 与 Setext 标题，点击即可跳转。
+                    </p>
+                  </div>
+                ) : headings.length === 0 ? (
+                  <div className="placeholder-card">
+                    <p className="placeholder-card-title">暂无标题</p>
+                    <p className="placeholder-card-text">
+                      当前文稿尚未包含 Markdown 标题（代码围栏内的 # 不会计入大纲）。
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="outline-list" aria-label="文稿大纲">
+                    {headings.map((heading) => (
+                      <li key={`${heading.pos}-${heading.title}`}>
+                        <button
+                          type="button"
+                          className="outline-item"
+                          style={{ paddingLeft: `${8 + (heading.level - 1) * 12}px` }}
+                          onClick={() => onJumpHeading(heading.pos)}
+                        >
+                          <span className="outline-level">H{heading.level}</span>
+                          <span className="outline-title">{heading.title}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
 
             {navSection === "search" && (

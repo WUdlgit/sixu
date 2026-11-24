@@ -50,12 +50,33 @@ class WebView:
         return result["result"].get("value")
 
     def button(self, title):
-        selector=f"[...document.querySelectorAll('button')].find(b=>b.textContent==={json.dumps(title)} && !b.disabled)"
+        selector=f"[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==={json.dumps(title)} && !b.disabled)"
         wait(lambda:self.js(f"Boolean({selector})"))
         self.js(f"{selector}.click()")
 
-    def path(self, value):
-        self.js("(()=>{const e=document.querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+json.dumps(value)+");e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+    def open_article(self, rel_path):
+        self.js("(()=>{const t=[...document.querySelectorAll('button[role=tab]')].find(b=>b.textContent.trim()==='文稿');if(t && t.getAttribute('aria-selected')!=='true')t.click();})()")
+        selector=f"[...document.querySelectorAll('.article-item')].find(b=>b.querySelector('.article-item-path')?.textContent==={json.dumps(rel_path)} && !b.disabled)"
+        wait(lambda:self.js(f"Boolean({selector})"))
+        self.js(f"{selector}.click()")
+
+    def create_article(self, rel_path):
+        self.js("(()=>{const t=[...document.querySelectorAll('button[role=tab]')].find(b=>b.textContent.trim()==='文稿');if(t && t.getAttribute('aria-selected')!=='true')t.click();})()")
+        if not self.js("Boolean(document.querySelector('input[aria-label=\"新文稿路径\"]'))"):
+            wait(lambda:self.js("Boolean(document.querySelector('button[aria-label=\"新建文稿\"]:not(:disabled)'))"))
+            self.js("document.querySelector('button[aria-label=\"新建文稿\"]').click()")
+        wait(lambda:self.js("Boolean(document.querySelector('input[aria-label=\"新文稿路径\"]'))"))
+        self.js("(()=>{const e=document.querySelector('input[aria-label=\"新文稿路径\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+json.dumps(rel_path)+");e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+        self.button("新建")
+
+    def open_outline_tab(self):
+        self.button("大纲")
+        wait(lambda:self.js("Boolean(document.querySelector('.outline-list'))"))
+
+    def click_heading(self, title):
+        selector=f"[...document.querySelectorAll('.outline-item')].find(b=>b.querySelector('.outline-title')?.textContent==={json.dumps(title)})"
+        wait(lambda:self.js(f"Boolean({selector})"))
+        self.js(f"{selector}.click()")
 
     def key(self, key, code, vk, modifiers=0):
         for typ in ("rawKeyDown","keyUp"):
@@ -160,25 +181,22 @@ def verify(exe, native):
                 return next((t["webSocketDebuggerUrl"] for t in tabs if t["type"]=="page" and "tauri.localhost" in t["url"]),None)
             with connect(wait(target),proxy=None) as ws:
                 p=WebView(ws)
-                wait(lambda:p.js("!!document.querySelector('input')"))
-                p.path("旧稿.md")
-                wait(lambda:p.js("[...document.querySelectorAll('button')].some(b=>b.textContent==='打开'&&!b.disabled)"))
-                p.button("打开")
+                p.open_article("旧稿.md")
                 wait(lambda:p.js("!!document.querySelector('.cm-content')"))
                 p.button("保存正文")
-                wait(lambda:p.js("document.querySelector('section[aria-label=\"编辑器验收\"] [role=status]').textContent==='已保存'"))
+                wait(lambda:p.js("document.querySelector('section[aria-label=\"正文编辑\"] [role=status]').textContent==='已保存'"))
                 assert source.read_bytes()==raw
-                p.button("列出标题")
-                assert p.js("[...document.querySelectorAll('button')].some(b=>b.textContent==='第一章')")
-                assert not p.js("[...document.querySelectorAll('button')].some(b=>b.textContent==='假标题')")
-                p.button("小结")
+                p.open_outline_tab()
+                assert p.js("[...document.querySelectorAll('.outline-title')].some(e=>e.textContent==='第一章')")
+                assert not p.js("[...document.querySelectorAll('.outline-title')].some(e=>e.textContent==='假标题')")
+                p.click_heading("小结")
                 p.key("End","End",35,8)
                 wait(lambda:p.js("getSelection().toString()")== "小结")
                 hwnd=wait(lambda:next((h for h in handles(proc.pid) if win32gui.GetWindowText(h)=="思序写作"),None))
                 p.js("window.testImeLog=[];for(const k of ['compositionstart','compositionupdate','compositionend'])document.addEventListener(k,e=>window.testImeLog.push([k,e.data||'']),true)")
                 if native:
                     native_pinyin(p,hwnd)
-                    p.button("打开")
+                    p.open_article("旧稿.md")
                     p.button("放弃修改")
                     wait(lambda:p.js("!document.querySelector('dialog').open"))
                 p.js("document.querySelector('.cm-content').focus()")
@@ -196,11 +214,11 @@ def verify(exe, native):
                 p.button("保存正文")
                 wait(lambda:source.read_bytes()==raw+"定稿".encode())
                 p.js("void(window.previousContent=document.querySelector('.cm-content'))")
-                p.button("打开")
+                p.open_article("旧稿.md")
                 wait(lambda:p.js("document.querySelector('.cm-content')!==window.previousContent && document.querySelector('.cm-content').innerText.includes('定稿') && !document.querySelector('.cm-content').closest('[inert]')"))
                 p.js("document.querySelector('.cm-content').focus()")
                 p.call("Input.insertText",text="待处理")
-                wait(lambda:p.js("document.querySelector('.cm-content').innerText.includes('待处理') && document.querySelector('section[aria-label=\"编辑器验收\"]').innerText.includes('未保存')"))
+                wait(lambda:p.js("document.querySelector('.cm-content').innerText.includes('待处理') && document.querySelector('section[aria-label=\"正文编辑\"]').innerText.includes('未保存')"))
                 win32gui.PostMessage(hwnd,0x10,0,0)
                 wait(lambda:p.js("document.querySelector('dialog').open"))
                 p.button("继续编辑")
@@ -214,10 +232,9 @@ def verify(exe, native):
                 win32gui.PostMessage(hwnd,0x10,0,0)
                 wait(lambda:p.js("document.querySelector('dialog').open"))
                 p.button("保存并继续")
-                wait(lambda:p.js("document.querySelector('section[aria-label=\"编辑器验收\"] [role=status]').textContent.includes('修改')"))
+                wait(lambda:p.js("document.querySelector('section[aria-label=\"正文编辑\"] [role=status]').textContent.includes('修改')"))
                 assert source.read_bytes()=="外部版本".encode() and proc.poll() is None
-                p.path("新稿.md")
-                p.button("新建")
+                p.create_article("新稿.md")
                 p.button("放弃修改")
                 wait(lambda:(files/"新稿.md").exists() and not p.js("document.querySelector('dialog').open"))
                 p.js("document.querySelector('.cm-content').focus()")

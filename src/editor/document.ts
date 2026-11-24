@@ -1,9 +1,10 @@
-import { ChangeSet, EditorState, Text } from "@codemirror/state";
+import { ChangeSet, EditorState, Text, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, undo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 
 export interface Article { id: number; path: string; version: string; text: string }
+export interface HeadingItem { pos: number; level: number; title: string }
 
 // CodeMirror counts one UTF-16 position per line break. Disk text may use two.
 export interface EditTarget {
@@ -29,7 +30,13 @@ export class SourceEditor {
   private savedBytesAsText: string;
   version: string;
 
-  constructor(parent: HTMLElement, readonly article: Article, refresh: (docChanged: boolean) => void, save: () => void) {
+  constructor(
+    parent: HTMLElement,
+    readonly article: Article,
+    refresh: (docChanged: boolean) => void,
+    save: () => void,
+    extraExtensions: Extension[] = [],
+  ) {
     this.version = article.version;
     this.savedBytesAsText = article.text;
     this.bom = article.text.startsWith("\uFEFF") ? "\uFEFF" : "";
@@ -52,6 +59,7 @@ export class SourceEditor {
           if (update.docChanged) { this.generation++; this.changes = this.changes.compose(update.changes); }
           if (update.docChanged || update.selectionSet) refresh(update.docChanged);
         }),
+        ...extraExtensions,
       ],
     })});
   }
@@ -86,13 +94,15 @@ export class SourceEditor {
     return raw.slice(0,offset(target.from))+replacement.replace(/\n/g,this.newline)+raw.slice(offset(target.to));
   }
   markSaved(result: Article, doc: Text) { this.saved = doc; this.savedBytesAsText = result.text; this.version = result.version; }
+  updatePath(nextPath: string) { this.article.path = nextPath; }
   undo() { undo(this.view); this.view.focus(); }
-  headings() {
+  headings(): HeadingItem[] {
     const source = this.view.state.doc.toString();
-    const found: {pos:number; title:string}[] = [];
+    const found: HeadingItem[] = [];
     markdownLanguage.parser.parse(source).iterate({enter(node) {
-      if (/^(ATX|Setext)Heading[1-6]$/.test(node.name)) {
-        found.push({pos:node.from,title:source.slice(node.from,node.to).split("\n")[0]
+      const match = /^(?:ATX|Setext)Heading([1-6])$/.exec(node.name);
+      if (match) {
+        found.push({pos:node.from, level:Number(match[1]), title:source.slice(node.from,node.to).split("\n")[0]
           .replace(/^ {0,3}#{1,6}(?:\s+|$)/,"").replace(/\s+#+\s*$/,"")});
         return false;
       }
