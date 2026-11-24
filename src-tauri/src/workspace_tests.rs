@@ -129,11 +129,11 @@ fn associations_survive_rename_and_restart() {
     let c = w.context(b.id).unwrap();
     assert_eq!(c.sources[0].id, source);
     assert_eq!(c.highlights[0].id, highlight);
-    assert_eq!(c.ideas[0].fields["highlight"], highlight);
+    assert_eq!(c.ideas[0].highlight, Some(highlight));
     assert_eq!(c.chapters[0].id, chapter);
-    assert_eq!(c.items[0].fields["idea"], idea);
-    assert_eq!(c.items[1].fields["message"], message);
-    assert_eq!(c.messages[0].fields["discussion"], discussion);
+    assert_eq!(c.items[0].idea, Some(idea));
+    assert_eq!(c.items[1].message, Some(message));
+    assert_eq!(c.messages[0].discussion, discussion);
     assert_eq!(c.discussions[0].id, discussion);
     assert!(w.context(other.id).unwrap().items.is_empty());
 }
@@ -286,8 +286,8 @@ fn phase_two_database_keeps_existing_chapter_items_after_upgrade() {
     let mut w = Workspace::load(dir.path()).unwrap();
     let context = w.context(1).unwrap();
     assert_eq!(context.items[0].id, 9);
-    assert_eq!(context.items[0].fields["idea"], 7);
-    assert!(context.items[0].fields["source"].is_null());
+    assert_eq!(context.items[0].idea, Some(7));
+    assert!(context.items[0].source.is_none());
 }
 
 #[test]
@@ -396,4 +396,60 @@ fn listing_includes_unregistered_files_without_registering_them() {
             .unwrap(),
         1
     );
+}
+
+#[test]
+fn discussion_projection_preserves_legacy_ids_and_article_scope() {
+    let dir = tempdir().unwrap();
+    let mut w = Workspace::load(dir.path()).unwrap();
+    let a = w.create("a.md", "").unwrap().id;
+    let b = w.create("b.md", "").unwrap().id;
+    let d = w
+        .change(
+            a,
+            vec![Discussion {
+                title: "thread".into(),
+            }],
+        )
+        .unwrap()[0];
+    let m = w
+        .change(
+            a,
+            vec![Message {
+                discussion: d,
+                role: "user".into(),
+                body: "hello".into(),
+            }],
+        )
+        .unwrap()[0];
+    let current = serde_json::to_value(w.context(a).unwrap()).unwrap();
+    for key in ["discussions", "messages"] {
+        assert_eq!(
+            current[key][0].get("legacy_sync_id"),
+            Some(&serde_json::Value::Null)
+        );
+    }
+    w.db.execute(
+        "UPDATE discussion SET legacy_sync_id='old-thread' WHERE id=?",
+        [d],
+    )
+    .unwrap();
+    w.db.execute(
+        "UPDATE message SET legacy_sync_id='old-turn' WHERE id=?",
+        [m],
+    )
+    .unwrap();
+    let full = serde_json::to_value(w.context(a).unwrap()).unwrap();
+    let narrow = serde_json::to_value(w.discussions(a).unwrap()).unwrap();
+    assert_eq!(full["discussions"][0]["legacy_sync_id"], "old-thread");
+    assert_eq!(full["messages"][0]["legacy_sync_id"], "old-turn");
+    assert_eq!(
+        narrow,
+        serde_json::json!({"discussions":full["discussions"],"messages":full["messages"]})
+    );
+    assert_eq!(
+        serde_json::to_value(w.discussions(b).unwrap()).unwrap(),
+        serde_json::json!({"discussions":[],"messages":[]})
+    );
+    assert!(w.discussions(-1).is_err());
 }

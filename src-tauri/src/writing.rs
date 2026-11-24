@@ -73,20 +73,66 @@ pub enum Change {
 }
 
 #[derive(Serialize, Debug)]
-pub struct Record {
+pub struct SourceItem {
     pub id: i64,
-    #[serde(flatten)]
-    pub fields: std::collections::BTreeMap<String, serde_json::Value>,
+    pub content: String,
+    pub origin: Option<String>,
+}
+#[derive(Serialize, Debug)]
+pub struct HighlightItem {
+    pub id: i64,
+    pub source: i64,
+    pub start_utf16: i64,
+    pub end_utf16: i64,
+    pub quote: String,
+}
+#[derive(Serialize, Debug)]
+pub struct IdeaItem {
+    pub id: i64,
+    pub text: String,
+    pub source: Option<i64>,
+    pub highlight: Option<i64>,
+}
+#[derive(Serialize, Debug)]
+pub struct ChapterItem {
+    pub id: i64,
+    pub title: String,
+    pub position: i64,
+}
+#[derive(Serialize, Debug)]
+pub struct DiscussionItem {
+    pub id: i64,
+    pub title: String,
+    pub legacy_sync_id: Option<String>,
+}
+#[derive(Serialize, Debug)]
+pub struct MessageItem {
+    pub id: i64,
+    pub discussion: i64,
+    pub role: String,
+    pub body: String,
+    pub legacy_sync_id: Option<String>,
+}
+#[derive(Serialize, Debug)]
+pub struct ChapterEntry {
+    pub id: i64,
+    pub chapter: i64,
+    pub position: i64,
+    pub idea: Option<i64>,
+    pub discussion: Option<i64>,
+    pub message: Option<i64>,
+    pub source: Option<i64>,
+    pub passage: Option<String>,
 }
 #[derive(Serialize, Debug)]
 pub struct Context {
-    pub sources: Vec<Record>,
-    pub highlights: Vec<Record>,
-    pub ideas: Vec<Record>,
-    pub chapters: Vec<Record>,
-    pub discussions: Vec<Record>,
-    pub messages: Vec<Record>,
-    pub items: Vec<Record>,
+    pub sources: Vec<SourceItem>,
+    pub highlights: Vec<HighlightItem>,
+    pub ideas: Vec<IdeaItem>,
+    pub chapters: Vec<ChapterItem>,
+    pub discussions: Vec<DiscussionItem>,
+    pub messages: Vec<MessageItem>,
+    pub items: Vec<ChapterEntry>,
 }
 fn changed(rows: usize, id: i64) -> Result<i64, Error> {
     if rows == 1 {
@@ -127,6 +173,53 @@ fn reorder(
         update.execute(params![pos as i64, id])?;
     }
     Ok(())
+}
+fn query_list<T>(
+    tx: &rusqlite::Transaction,
+    article: i64,
+    sql: &str,
+    map: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+) -> rusqlite::Result<Vec<T>> {
+    let mut stmt = tx.prepare(sql)?;
+    let result = stmt.query_map([article], map)?.collect();
+    result
+}
+#[derive(Serialize)]
+pub struct ArticleDiscussions {
+    pub discussions: Vec<DiscussionItem>,
+    pub messages: Vec<MessageItem>,
+}
+
+fn discussion_rows(tx: &rusqlite::Transaction, article: i64) -> Result<ArticleDiscussions, Error> {
+    tx.query_row("SELECT id FROM article WHERE id=?", [article], |_| Ok(()))?;
+    Ok(ArticleDiscussions {
+            discussions: query_list(
+                tx,
+                article,
+                "SELECT id,title,legacy_sync_id FROM discussion JOIN article_discussion ON id=discussion WHERE article=? ORDER BY id",
+                |r| {
+                    Ok(DiscussionItem {
+                        id: r.get(0)?,
+                        title: r.get(1)?,
+                        legacy_sync_id:r.get(2)?,
+                    })
+                },
+            )?,
+            messages: query_list(
+                tx,
+                article,
+                "SELECT id,m.discussion,role,body,legacy_sync_id FROM message m JOIN article_discussion a ON m.discussion=a.discussion WHERE article=? ORDER BY id",
+                |r| {
+                    Ok(MessageItem {
+                        id: r.get(0)?,
+                        discussion: r.get(1)?,
+                        role: r.get(2)?,
+                        body: r.get(3)?,
+                        legacy_sync_id:r.get(4)?,
+                    })
+                },
+            )?,
+    })
 }
 impl Workspace {
     pub fn change(&mut self, article: i64, changes: Vec<Change>) -> Result<Vec<i64>, Error> {
@@ -285,46 +378,83 @@ impl Workspace {
         tx.commit()?;
         Ok(ids)
     }
+    pub fn discussions(&mut self, article: i64) -> Result<ArticleDiscussions, Error> {
+        discussion_rows(&self.transaction()?, article)
+    }
     pub fn context(&mut self, article: i64) -> Result<Context, Error> {
         let tx = self.transaction()?;
-        tx.query_row("SELECT id FROM article WHERE id=?", [article], |_| Ok(()))?;
-        fn rows(
-            tx: &rusqlite::Transaction,
-            article: i64,
-            sql: &str,
-        ) -> rusqlite::Result<Vec<Record>> {
-            let mut stmt = tx.prepare(sql)?;
-            let names: Vec<String> = stmt.column_names().into_iter().map(str::to_owned).collect();
-            let result = stmt
-                .query_map([article], |r| {
-                    use rusqlite::types::ValueRef;
-                    let mut fields = std::collections::BTreeMap::new();
-                    for (col, name) in names.iter().enumerate().skip(1) {
-                        fields.insert(
-                            name.clone(),
-                            match r.get_ref(col)? {
-                                ValueRef::Null => serde_json::Value::Null,
-                                ValueRef::Integer(i) => i.into(),
-                                _ => r.get::<_, String>(col)?.into(),
-                            },
-                        );
-                    }
-                    Ok(Record {
+        let history = discussion_rows(&tx, article)?;
+        Ok(Context {
+            sources: query_list(
+                &tx,
+                article,
+                "SELECT id,content,origin FROM source JOIN article_source ON source.id=article_source.source WHERE article=? ORDER BY id",
+                |r| {
+                    Ok(SourceItem {
                         id: r.get(0)?,
-                        fields,
+                        content: r.get(1)?,
+                        origin: r.get(2)?,
                     })
-                })?
-                .collect();
-            result
-        }
-        Ok(Context{
-            sources:rows(&tx,article,"SELECT id,content,origin FROM source JOIN article_source ON source.id=article_source.source WHERE article=? ORDER BY id")?,
-            highlights:rows(&tx,article,"SELECT id,h.source,start_utf16,end_utf16,quote FROM highlight h JOIN article_source a ON h.source=a.source WHERE article=? ORDER BY id")?,
-            ideas:rows(&tx,article,"SELECT id,text,source,highlight FROM idea WHERE article=? ORDER BY id")?,
-            chapters:rows(&tx,article,"SELECT id,title,position FROM chapter WHERE article=? ORDER BY position")?,
-            discussions:rows(&tx,article,"SELECT id,title,legacy_sync_id FROM discussion JOIN article_discussion ON id=discussion WHERE article=? ORDER BY id")?,
-            messages:rows(&tx,article,"SELECT id,m.discussion,role,body,legacy_sync_id FROM message m JOIN article_discussion a ON m.discussion=a.discussion WHERE article=? ORDER BY id")?,
-            items:rows(&tx,article,"SELECT id,chapter,position,idea,discussion,message,source,passage FROM chapter_item WHERE article=? ORDER BY chapter,position")?,
+                },
+            )?,
+            highlights: query_list(
+                &tx,
+                article,
+                "SELECT id,h.source,start_utf16,end_utf16,quote FROM highlight h JOIN article_source a ON h.source=a.source WHERE article=? ORDER BY id",
+                |r| {
+                    Ok(HighlightItem {
+                        id: r.get(0)?,
+                        source: r.get(1)?,
+                        start_utf16: r.get(2)?,
+                        end_utf16: r.get(3)?,
+                        quote: r.get(4)?,
+                    })
+                },
+            )?,
+            ideas: query_list(
+                &tx,
+                article,
+                "SELECT id,text,source,highlight FROM idea WHERE article=? ORDER BY id",
+                |r| {
+                    Ok(IdeaItem {
+                        id: r.get(0)?,
+                        text: r.get(1)?,
+                        source: r.get(2)?,
+                        highlight: r.get(3)?,
+                    })
+                },
+            )?,
+            chapters: query_list(
+                &tx,
+                article,
+                "SELECT id,title,position FROM chapter WHERE article=? ORDER BY position",
+                |r| {
+                    Ok(ChapterItem {
+                        id: r.get(0)?,
+                        title: r.get(1)?,
+                        position: r.get(2)?,
+                    })
+                },
+            )?,
+            discussions:history.discussions,
+            messages:history.messages,
+            items: query_list(
+                &tx,
+                article,
+                "SELECT id,chapter,position,idea,discussion,message,source,passage FROM chapter_item WHERE article=? ORDER BY chapter,position",
+                |r| {
+                    Ok(ChapterEntry {
+                        id: r.get(0)?,
+                        chapter: r.get(1)?,
+                        position: r.get(2)?,
+                        idea: r.get(3)?,
+                        discussion: r.get(4)?,
+                        message: r.get(5)?,
+                        source: r.get(6)?,
+                        passage: r.get(7)?,
+                    })
+                },
+            )?,
         })
     }
 }

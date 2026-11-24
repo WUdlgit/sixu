@@ -4,13 +4,42 @@ use sixu_writer::Result;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
-pub fn directory(app: &AppHandle) -> std::result::Result<PathBuf, String> {
-    let root = crate::commands::writing_root(app)?;
-    if root.join("restore-report.json").is_file() {
-        Ok(root)
-    } else {
-        app.path().app_data_dir().map_err(|e| e.to_string())
+#[derive(Clone)]
+pub struct AppPaths {
+    pub app_data: PathBuf,
+    pub workspace: PathBuf,
+    pub settings: PathBuf,
+}
+
+impl AppPaths {
+    pub fn resolve(app_data: PathBuf, cli_workspace: Option<PathBuf>) -> Result<Self> {
+        let workspace = match cli_workspace {
+            Some(path) => path,
+            None => active(&app_data)?.unwrap_or_else(|| app_data.clone()),
+        };
+        let settings = if workspace.join("restore-report.json").is_file() {
+            workspace.clone()
+        } else {
+            app_data.clone()
+        };
+        Ok(Self {
+            app_data,
+            workspace,
+            settings,
+        })
     }
+}
+
+pub fn receipt_name(path: &Path) -> &'static str {
+    if path.join("restore-report.json").is_file() {
+        "restore-report.json"
+    } else {
+        "import-report.json"
+    }
+}
+
+pub fn directory(app: &AppHandle) -> PathBuf {
+    app.state::<AppPaths>().settings.clone()
 }
 fn db(dir: &Path) -> Result<Connection> {
     std::fs::create_dir_all(dir)?;
@@ -54,12 +83,7 @@ pub fn active(dir: &Path) -> Result<Option<PathBuf>> {
     value(&db(dir)?, "active_workspace")?
         .map(|s| {
             let path = PathBuf::from(s);
-            let receipt = if path.join("restore-report.json").is_file() {
-                "restore-report.json"
-            } else {
-                "import-report.json"
-            };
-            verified(&path, receipt)
+            verified(&path, receipt_name(&path))
         })
         .transpose()
 }
@@ -106,7 +130,7 @@ fn config(dir: &Path) -> Result<Config> {
     })
 }
 pub fn effective(app: &AppHandle) -> std::result::Result<Config, String> {
-    config(&directory(app)?).map_err(|e| e.to_string())
+    config(&directory(app)).map_err(|e| e.to_string())
 }
 #[tauri::command]
 pub fn get_ai_settings(app: AppHandle) -> std::result::Result<PublicSettings, String> {
@@ -146,8 +170,9 @@ pub fn save_ai_settings(
     model: String,
     api_key: Option<String>,
 ) -> std::result::Result<PublicSettings, String> {
-    save(&directory(&app)?, base_url, model, api_key).map_err(|e| e.to_string())
+    save(&directory(&app), base_url, model, api_key).map_err(|e| e.to_string())
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,5 +214,40 @@ mod tests {
             active(dir.path()).unwrap().unwrap(),
             good.path().canonicalize().unwrap()
         );
+    }
+    #[test]
+    fn app_paths_resolves_workspace_and_settings_consistently() {
+        let app_data = tempfile::tempdir().unwrap();
+        let imported = tempfile::tempdir().unwrap();
+        let restored = tempfile::tempdir().unwrap();
+        for (path, receipt) in [
+            (imported.path(), "import-report.json"),
+            (restored.path(), "restore-report.json"),
+        ] {
+            std::fs::create_dir(path.join("articles")).unwrap();
+            std::fs::write(path.join("writing.sqlite3"), []).unwrap();
+            std::fs::write(
+                path.join(receipt),
+                serde_json::json!({"format":1,"verified":true}).to_string(),
+            )
+            .unwrap();
+        }
+        let default_paths = AppPaths::resolve(app_data.path().to_path_buf(), None).unwrap();
+        assert_eq!(default_paths.workspace, app_data.path());
+        assert_eq!(default_paths.settings, app_data.path());
+
+        activate(app_data.path(), imported.path(), "import-report.json").unwrap();
+        let import_paths = AppPaths::resolve(app_data.path().to_path_buf(), None).unwrap();
+        assert_eq!(
+            import_paths.workspace,
+            imported.path().canonicalize().unwrap()
+        );
+        assert_eq!(import_paths.settings, app_data.path());
+
+        let cli_restored = restored.path().canonicalize().unwrap();
+        let restore_paths =
+            AppPaths::resolve(app_data.path().to_path_buf(), Some(cli_restored.clone())).unwrap();
+        assert_eq!(restore_paths.workspace, cli_restored);
+        assert_eq!(restore_paths.settings, cli_restored);
     }
 }

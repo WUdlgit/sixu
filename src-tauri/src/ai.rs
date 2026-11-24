@@ -277,7 +277,7 @@ pub async fn stream_ai(
     if request.prompt.trim().is_empty() {
         return Err("请填写问题或修改要求".into());
     }
-    let root = commands::writing_root(&app)?;
+    let root = commands::writing_root(&app);
     let rows = history(
         &mut Workspace::load(&root).map_err(|e| e.to_string())?,
         request.article,

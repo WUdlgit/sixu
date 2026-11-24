@@ -35,7 +35,7 @@ pub async fn import_legacy_backup(
     source: PathBuf,
     progress: Channel<&'static str>,
 ) -> Result<Imported, String> {
-    let home = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let home = app.state::<settings::AppPaths>().app_data.clone();
     background(progress, move |events| {
         let parent = home.join("imported-workspaces");
         std::fs::create_dir_all(&parent)?;
@@ -67,7 +67,7 @@ pub async fn list_backups(
     app: AppHandle,
     progress: Channel<&'static str>,
 ) -> Result<Vec<backup::Candidate>, String> {
-    let root = writing_root(&app)?;
+    let root = writing_root(&app);
     let dir = store(&app)?;
     background(progress, move |events| {
         let _ = events.send("checking_snapshots");
@@ -80,9 +80,9 @@ pub async fn create_backup_now(
     app: AppHandle,
     progress: Channel<&'static str>,
 ) -> Result<PathBuf, String> {
-    let root = writing_root(&app)?;
+    let root = writing_root(&app);
     let dir = store(&app)?;
-    let settings = settings::directory(&app)?;
+    let settings = settings::directory(&app);
     background(progress, move |events| {
         crate::workspace::Workspace::load(&root)?;
         let _ = events.send("creating_snapshot");
@@ -103,9 +103,9 @@ pub async fn restore_backup(
     target: PathBuf,
     progress: Channel<&'static str>,
 ) -> Result<Restored, String> {
-    let root = writing_root(&app)?;
+    let root = writing_root(&app);
     let dir = store(&app)?;
-    let home = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let home = app.state::<settings::AppPaths>().app_data.clone();
     background(progress, move |events| {
         let _ = events.send("restoring");
         let snapshot = backup::restore(&root, &dir, &target)?;

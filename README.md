@@ -113,6 +113,7 @@ Windows Release 验收覆盖分块显示、连续讨论、取消、提前断流�
 | 命令 | 前端参数 | 返回 |
 | --- | --- | --- |
 | `list_articles` | `{}` | `{path: string, id: number 或 null, modified_ms: number}[]`。按相对 articles 的路径排序，使用 / 分隔；时间为 Unix 毫秒。递归列出 Markdown 文件，未建档文件返回 null。 |
+| `article_discussions` | `{id: number}`，id 为文章 ID | `{discussions, messages}`，两组数组与 `article_context` 的同名字段一致。讨论和消息均含 `legacy_sync_id: string 或 null`。有效文章无讨论时返回两个空数组；未知文章 ID 返回错误。 |
 | `change_writing` | `{id, changes}`，id 为文章 ID | `number[]`，与 changes 一一对应。整批成功才提交。新增变更见下表。 |
 | `get_ai_settings` | `{}` | `{base_url: string, model: string, api_key_set: boolean}`，表示包含环境变量回退的有效配置。 |
 | `save_ai_settings` | `{baseUrl, model, apiKey?}`，值均为字符串 | 同 get_ai_settings。apiKey 省略或 null 保留已存密钥；各字段传空字符串清除该字段的库内值。 |

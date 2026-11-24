@@ -16,19 +16,13 @@ fn data_directory(app: AppHandle) -> Result<PathBuf, String> {
 
 #[tauri::command]
 fn save_probe_setting(app: AppHandle) -> Result<(), String> {
-    let restored = app
-        .state::<WritingRoot>()
-        .0
-        .clone()
-        .filter(|p| p.join("restore-report.json").is_file());
-    let dir = restored.unwrap_or(data_directory(app)?);
+    let dir = app.state::<settings::AppPaths>().settings.clone();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let db = rusqlite::Connection::open(dir.join("settings.sqlite3")).map_err(|e| e.to_string())?;
     db.execute_batch("BEGIN; CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT OR REPLACE INTO settings VALUES ('phase1_probe', 'saved'); COMMIT;")
         .map_err(|e| e.to_string())
 }
 
-struct WritingRoot(Option<PathBuf>);
 fn imported_workspace() -> Result<Option<PathBuf>, String> {
     let mut args = std::env::args_os().skip(1);
     let option = args.next();
@@ -70,23 +64,16 @@ fn main() {
             commands::save_article,
             commands::rename_article,
             commands::change_writing,
+            commands::article_discussions,
             commands::article_context
         ])
         .setup(|app| {
             let default_root = app.path().app_data_dir()?;
-            let selected = match imported_workspace()? {
-                Some(path) => Some(path),
-                None => settings::active(&default_root)?,
-            };
-            app.manage(WritingRoot(selected));
-            let root = app
-                .state::<WritingRoot>()
-                .0
-                .clone()
-                .unwrap_or_else(|| default_root.clone());
+            let paths = settings::AppPaths::resolve(default_root, imported_workspace()?)?;
+            app.manage(paths.clone());
+            let root = paths.workspace;
+            let settings = paths.settings;
             let app_handle = app.handle().clone();
-            let restored = root.join("restore-report.json").is_file();
-            let settings = if restored { root.clone() } else { default_root };
             std::thread::Builder::new()
                 .name("local-backup".into())
                 .spawn(move || loop {

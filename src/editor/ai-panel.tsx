@@ -21,7 +21,7 @@ export function AiPanel({editor, disabled, accept}:{
   const active=useRef<{id:string;ready:boolean;stop:boolean}|null>(null);
 
   async function refresh() {
-    const data=await invoke<Context>("article_context",{id:editor.article.id});
+    const data=await invoke<Context>("article_discussions",{id:editor.article.id});
     if(live.current)setContext(data);
   }
   function stop(){
