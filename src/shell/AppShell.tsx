@@ -7,7 +7,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEditorSession } from "../editor/useEditorSession";
 import {
-  PANE_META,
   addPane,
   closePane,
   createDefaultLayout,
@@ -28,7 +27,11 @@ import {
   saveLayoutState,
   type ArticleEntry,
 } from "../layout/storage";
+import { useWritingContext, type TraceTarget } from "../writing/useWritingContext";
+import { DiscussionPreviewPane } from "./DiscussionPreviewPane";
 import { EditorPane } from "./EditorPane";
+import { MaterialsPane } from "./MaterialsPane";
+import { OutlinePane } from "./OutlinePane";
 import { PaneWorkspace } from "./PaneWorkspace";
 import { Sidebar } from "./Sidebar";
 import { StatusBar, type AiRunStatus } from "./StatusBar";
@@ -45,6 +48,7 @@ export function AppShell() {
   const [articlesError, setArticlesError] = useState("");
   const [aiStatus] = useState<AiRunStatus>("idle");
   const [latestBackup, setLatestBackup] = useState<string | null>(null);
+  const [traceTarget, setTraceTarget] = useState<TraceTarget | null>(null);
 
   const paneRefs = useRef<Array<HTMLElement | null>>([]);
   const saveTimerRef = useRef<number | null>(null);
@@ -59,6 +63,7 @@ export function AppShell() {
   }, []);
 
   const session = useEditorSession(refreshArticles);
+  const writing = useWritingContext(session.editor?.article.id ?? null);
 
   // 启动时从设置库恢复布局、加载工作区文稿与最近备份时间
   useEffect(() => {
@@ -210,6 +215,36 @@ export function AppShell() {
     setCreatingOpen(true);
   }, []);
 
+  const revealPane = useCallback((target: PaneKind, keep?: PaneKind) => {
+    setFocusMode(false);
+    setLayout((prev) => {
+      if (prev.panes.includes(target)) {
+        return addPane(prev, target);
+      }
+      if (prev.panes.length < 3) {
+        return addPane(prev, target);
+      }
+      const replaceIdx = prev.panes.findIndex((p) => p !== "editor" && p !== keep);
+      return replacePane(prev, replaceIdx >= 0 ? replaceIdx : prev.panes.length - 1, target);
+    });
+  }, []);
+
+  const handleTraceHighlight = useCallback(
+    (sourceId: number, highlightId?: number) => {
+      setTraceTarget({ kind: "highlight", sourceId, highlightId, nonce: Date.now() });
+      revealPane("materials", "outline");
+    },
+    [revealPane],
+  );
+
+  const handleTraceMessage = useCallback(
+    (discussionId: number, messageId: number) => {
+      setTraceTarget({ kind: "message", discussionId, messageId, nonce: Date.now() });
+      revealPane("discussion", "outline");
+    },
+    [revealPane],
+  );
+
   const renderPaneContent = useCallback(
     (kind: PaneKind) => {
       if (kind === "editor") {
@@ -223,18 +258,38 @@ export function AppShell() {
         );
       }
 
-      const meta = PANE_META[kind];
-      return (
-        <div className="pane-placeholder">
-          <span className="placeholder-tag">
-            {kind === "discussion" ? "阶段 7e 接入" : "阶段 7d 接入"}
-          </span>
-          <h2>{meta.label}</h2>
-          <p>{meta.description}</p>
-        </div>
-      );
+      if (kind === "materials") {
+        return (
+          <MaterialsPane
+            writing={writing}
+            traceTarget={traceTarget}
+            onIdeaCreated={() => revealPane("outline", "materials")}
+          />
+        );
+      }
+
+      if (kind === "outline") {
+        return (
+          <OutlinePane
+            writing={writing}
+            onTraceHighlight={handleTraceHighlight}
+            onTraceMessage={handleTraceMessage}
+          />
+        );
+      }
+
+      return <DiscussionPreviewPane writing={writing} traceTarget={traceTarget} />;
     },
-    [focusMode, handleRequestNewArticle, session],
+    [
+      focusMode,
+      handleRequestNewArticle,
+      handleTraceHighlight,
+      handleTraceMessage,
+      revealPane,
+      session,
+      traceTarget,
+      writing,
+    ],
   );
 
   return (
