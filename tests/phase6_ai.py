@@ -114,6 +114,28 @@ def run(exe, real):
                         with closing(sqlite3.connect(profile/"writing.sqlite3")) as db:
                             return db.execute("select count(*) from message").fetchone()[0]
                     if not real:
+                        # Exercise the public desktop IPC against this disposable restored workspace.
+                        def invoke(command, **args):
+                            return p.js(f"window.__TAURI_INTERNALS__.invoke({json.dumps(command)}, {json.dumps(args)})")
+                        article = invoke("list_articles")[0]["id"]
+                        memory = invoke("save_memory", body="简短", enabled=True)
+                        template = invoke("save_prompt", name="校订", body="保留引文", scene="edit")
+                        assert invoke("list_memories") == [{"id":memory,"body":"简短","enabled":True}]
+                        assert invoke("list_prompts")[0]["id"] == template
+                        request = dict(id="test-template", article=article, mode="edit", prompt="test", context=OLD,
+                                       includeMemories=True, promptId=template)
+                        callback = p.js("window.__TAURI_INTERNALS__.transformCallback(()=>{})")
+                        reply = invoke("stream_ai", request=request, progress=f"__CHANNEL__:{callback}")
+                        assert reply["text"] == NEW and reply["discussion"] is None
+                        system = server.requests[-1]["messages"][0]["content"]
+                        assert "简短" in system and "保留引文" in system
+                        invoke("save_resume_state", path="短句.md", cursorUtf16=3, scrollTop=24.5)
+                        assert invoke("get_resume_state") == {"path":"短句.md","cursorUtf16":3,"scrollTop":24.5}
+                        assert len(invoke("search_workspace",query=OLD,scope="article")) == 2
+                        assert invoke("list_all_sources") == []
+                        assert invoke("batch_link_sources",articleId=article,sourceIds=[]) == 0
+                        invoke("delete_memory",id=memory)
+                        invoke("delete_prompt",id=template)
                         send("hold")
                         wait(lambda:p.js("document.querySelector('pre[aria-label=\"流式回复\"]')?.textContent")== "片段")
                         server.release.set();until("讨论已保存")
