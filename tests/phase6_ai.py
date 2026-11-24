@@ -86,8 +86,13 @@ def run(exe, real):
                 with connect(wait(endpoint),proxy=None) as ws:
                     p=WebView(ws)
                     p.open_article("短句.md")
-                    wait(lambda:p.js("!!document.querySelector('textarea')"))
-                    status="document.querySelector('section[aria-label=\"AI 写作验收\"] [role=status]').textContent"
+                    wait(lambda:p.js("!!document.querySelector('.cm-content')"))
+                    if not p.js("Boolean(document.querySelector('section[aria-label=\"讨论窗格内容\"]'))"):
+                        p.js("document.querySelector('button[aria-label=\"添加并排窗格\"]').click()")
+                        wait(lambda:p.js("document.querySelectorAll('.pane-add-item').length > 0"))
+                        p.js("[...document.querySelectorAll('.pane-add-item')].find(b=>b.textContent.includes('讨论')).click()")
+                    wait(lambda:p.js("!!document.querySelector('section[aria-label=\"讨论窗格内容\"] textarea')"))
+                    status="document.querySelector('section[aria-label=\"讨论窗格内容\"] [role=status]').textContent"
                     def until(text,timeout=20):
                         end=time.monotonic()+timeout
                         while time.monotonic()<end:
@@ -142,7 +147,7 @@ def run(exe, real):
                     select()
                     send("把选区替换为“河面起雾了。”，只返回这句话，不加引号或说明。",True)
                     until("修改待确认",120)
-                    candidate=p.js("document.querySelector('section[aria-label=\"修改预览\"] pre:last-of-type').textContent")
+                    candidate=p.js("[...document.querySelectorAll('section[aria-label=\"修改预览\"] pre')].at(-1).textContent")
                     assert candidate==NEW,repr(candidate)
                     p.button("接受修改");until("已应用并保存")
                     assert path.read_bytes()==EXPECTED

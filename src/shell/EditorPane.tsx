@@ -5,7 +5,6 @@
  */
 
 import { useState } from "react";
-import { AiPanel } from "../editor/ai-panel";
 import type { EditorSession } from "../editor/useEditorSession";
 
 interface EditorPaneProps {
@@ -165,17 +164,6 @@ export function EditorPane({
           </p>
         )}
         {!message && <p className="sr-only" role="status" />}
-
-        {editor && !focusMode && (
-          <div className="editor-ai-dock">
-            <AiPanel
-              key={editor.sessionId}
-              editor={editor}
-              disabled={disabled}
-              accept={session.acceptProposal}
-            />
-          </div>
-        )}
       </div>
     </section>
   );

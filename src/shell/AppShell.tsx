@@ -28,11 +28,13 @@ import {
   type ArticleEntry,
 } from "../layout/storage";
 import { useWritingContext, type TraceTarget } from "../writing/useWritingContext";
-import { DiscussionPreviewPane } from "./DiscussionPreviewPane";
+import { DiscussionPane } from "./DiscussionPane";
 import { EditorPane } from "./EditorPane";
+import { MaintenanceModal } from "./MaintenanceModal";
 import { MaterialsPane } from "./MaterialsPane";
 import { OutlinePane } from "./OutlinePane";
 import { PaneWorkspace } from "./PaneWorkspace";
+import { SettingsModal } from "./SettingsModal";
 import { Sidebar } from "./Sidebar";
 import { StatusBar, type AiRunStatus } from "./StatusBar";
 
@@ -46,9 +48,11 @@ export function AppShell() {
   const [articles, setArticles] = useState<ArticleEntry[]>([]);
   const [articlesLoading, setArticlesLoading] = useState(true);
   const [articlesError, setArticlesError] = useState("");
-  const [aiStatus] = useState<AiRunStatus>("idle");
+  const [aiStatus, setAiStatus] = useState<AiRunStatus>("idle");
   const [latestBackup, setLatestBackup] = useState<string | null>(null);
   const [traceTarget, setTraceTarget] = useState<TraceTarget | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [maintenanceOpen, setMaintenanceOpen] = useState(false);
 
   const paneRefs = useRef<Array<HTMLElement | null>>([]);
   const saveTimerRef = useRef<number | null>(null);
@@ -167,8 +171,22 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [focusMode, session.dialogRef]);
 
+  const refreshLatestBackup = useCallback(() => {
+    void fetchLatestBackupSummary().then((summary) => {
+      setLatestBackup(summary);
+    });
+  }, []);
+
   const handleSelectNav = useCallback(
     (section: NavSection) => {
+      if (section === "settings") {
+        setSettingsOpen(true);
+        return;
+      }
+      if (section === "maintenance") {
+        setMaintenanceOpen(true);
+        return;
+      }
       if (layout.drawerOpen && navSection === section) {
         setLayout((prev) => setDrawer(prev, false));
         return;
@@ -278,7 +296,16 @@ export function AppShell() {
         );
       }
 
-      return <DiscussionPreviewPane writing={writing} traceTarget={traceTarget} />;
+      return (
+        <DiscussionPane
+          editor={session.editor}
+          disabled={session.disabled}
+          writing={writing}
+          traceTarget={traceTarget}
+          acceptProposal={session.acceptProposal}
+          onAiStatusChange={setAiStatus}
+        />
+      );
     },
     [
       focusMode,
@@ -400,6 +427,18 @@ export function AppShell() {
           </button>
         </div>
       </dialog>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onBackupUpdated={refreshLatestBackup}
+      />
+
+      <MaintenanceModal
+        open={maintenanceOpen}
+        onClose={() => setMaintenanceOpen(false)}
+        onBackupUpdated={refreshLatestBackup}
+      />
     </div>
   );
 }

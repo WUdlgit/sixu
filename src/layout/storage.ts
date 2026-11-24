@@ -49,13 +49,17 @@ export async function listWorkspaceArticles(): Promise<ArticleEntry[]> {
  */
 function formatBackupLabel(filePath: string): string {
   const base = filePath.split(/[\\/]/).pop() ?? filePath;
+  const epochMs = base.match(/-(\d{13})\.sixubackup$/i);
+  if (epochMs) {
+    const d = new Date(Number(epochMs[1]));
+    if (!Number.isNaN(d.getTime())) {
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+  }
   const match = base.match(/(\d{4})(\d{2})(\d{2})[-_T](\d{2})(\d{2})(\d{2})/);
   if (match) {
     return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
-  }
-  const compact = base.match(/(\d{4}-\d{2}-\d{2})[T_ ](\d{2})[-:](\d{2})/);
-  if (compact) {
-    return `${compact[1]} ${compact[2]}:${compact[3]}`;
   }
   return base;
 }
