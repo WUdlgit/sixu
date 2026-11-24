@@ -262,6 +262,9 @@ impl Workspace {
         this.recover_moves()?;
         Ok(this)
     }
+    pub(crate) fn read_text(&self, path: &str) -> Result<String> {
+        Ok(fs::read_to_string(checked_path(&self.root, path, false)?)?)
+    }
     pub fn list(&mut self) -> Result<Vec<ArticleEntry>> {
         use rusqlite::OptionalExtension;
         let root = self.root.clone();

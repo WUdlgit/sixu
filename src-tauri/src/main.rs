@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai;
+mod catalog;
 mod commands;
 mod maintenance;
 mod settings;
@@ -49,6 +50,7 @@ fn main() {
         .manage(ai::Active::default())
         .invoke_handler(tauri::generate_handler![
             commands::list_articles,
+            catalog::search_workspace,
             settings::get_ai_settings,
             settings::save_ai_settings,
             settings::get_layout_state,

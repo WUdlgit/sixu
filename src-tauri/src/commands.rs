@@ -8,7 +8,7 @@ pub(crate) fn writing_root(app: &AppHandle) -> std::path::PathBuf {
     app.state::<crate::settings::AppPaths>().workspace.clone()
 }
 
-fn run<T>(
+pub(crate) fn run<T>(
     app: AppHandle,
     call: impl FnOnce(&mut Workspace) -> Result<T, super::workspace::Error>,
 ) -> Result<T, String> {
