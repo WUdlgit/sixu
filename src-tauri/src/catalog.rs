@@ -71,3 +71,75 @@ fn literal_hits_after_astral_character() {
     assert_eq!(result[0]["startUtf16"],2);
     assert_eq!(result[0]["endUtf16"],result[1]["startUtf16"]);
 }
+
+#[tauri::command]
+pub fn list_all_sources(app: AppHandle, filter: Option<String>, sort: Option<String>) -> Result<Vec<Value>,String> {
+    commands::run(app, |w| {
+        let order = match sort.as_deref() {
+            None | Some("time") => "s.created_ms DESC,s.id DESC",
+            Some("origin") => "s.origin IS NULL,s.origin COLLATE NOCASE,s.id",
+            _ => return Err(Error::Invalid("INVALID_ARGUMENT".into())),
+        };
+        let tx = w.transaction()?;
+        let mut stmt = tx.prepare(&format!("SELECT s.id,s.content,s.origin,s.created_ms,
+            (SELECT count(*) FROM article_source WHERE source=s.id),
+            (SELECT count(*) FROM highlight WHERE source=s.id)
+            FROM source s WHERE instr(s.content,?1)>0 OR instr(s.origin,?1)>0 ORDER BY {order}"))?;
+        let rows = stmt.query_map([filter.unwrap_or_default()], |r| Ok(json!({
+            "id":r.get::<_,i64>(0)?, "content":r.get::<_,String>(1)?, "origin":r.get::<_,Option<String>>(2)?,
+            "createdMs":r.get::<_,Option<i64>>(3)?, "articleCount":r.get::<_,i64>(4)?, "highlightCount":r.get::<_,i64>(5)?
+        })))?;
+        Ok(rows.collect::<Result<_,_>>()?)
+    })
+}
+
+fn link(w: &mut Workspace, article: i64, ids: &[i64]) -> Result<usize,Error> {
+    let tx = w.transaction()?;
+    if !tx.prepare("SELECT 1 FROM article WHERE id=?")?.exists([article])? {
+        return Err(Error::Invalid("ARTICLE_NOT_FOUND".into()));
+    }
+    let mut added=0;
+    for id in ids {
+        if !tx.prepare_cached("SELECT 1 FROM source WHERE id=?")?.exists([id])? {
+            return Err(Error::Invalid("SOURCE_NOT_FOUND".into()));
+        }
+        added += tx.execute("INSERT INTO article_source(article,source) VALUES(?,?) ON CONFLICT DO NOTHING",[article,*id])?;
+    }
+    tx.commit()?;
+    Ok(added)
+}
+#[tauri::command]
+pub fn batch_link_sources(app: AppHandle, article_id:i64,source_ids:Vec<i64>) -> Result<usize,String> {
+    commands::run(app,|w| link(w,article_id,&source_ids))
+}
+#[tauri::command]
+pub fn source_highlights_all(app: AppHandle,source_id:i64) -> Result<Value,String> {
+    commands::run(app,|w| {
+        let tx=w.transaction()?;
+        if !tx.prepare("SELECT 1 FROM source WHERE id=?")?.exists([source_id])? {
+            return Err(Error::Invalid("SOURCE_NOT_FOUND".into()));
+        }
+        let mut articles=tx.prepare("SELECT article FROM article_source WHERE source=? ORDER BY article")?;
+        let ids=articles.query_map([source_id],|r| r.get::<_,i64>(0))?.collect::<Result<Vec<_>,_>>()?;
+        let mut highlights=tx.prepare("SELECT id,start_utf16,end_utf16,quote FROM highlight WHERE source=? ORDER BY start_utf16,id")?;
+        let rows=highlights.query_map([source_id],|r| Ok(json!({"id":r.get::<_,i64>(0)?,"startUtf16":r.get::<_,i64>(1)?,
+            "endUtf16":r.get::<_,i64>(2)?,"quote":r.get::<_,String>(3)?})))?.collect::<Result<Vec<_>,_>>()?;
+        let mut ideas=tx.prepare("SELECT id,article,highlight FROM idea WHERE source=? AND highlight IS NOT NULL ORDER BY id")?;
+        let uses=ideas.query_map([source_id],|r|Ok(json!({"ideaId":r.get::<_,i64>(0)?,"articleId":r.get::<_,i64>(1)?,"highlightId":r.get::<_,i64>(2)?})))?.collect::<Result<Vec<_>,_>>()?;
+        Ok(json!({"sourceId":source_id,"articleIds":ids,"highlights":rows,"ideaUses":uses}))
+    })
+}
+#[test]
+fn links_are_atomic_and_idempotent() {
+    let dir=tempfile::tempdir().unwrap();
+    let mut w=Workspace::load(dir.path()).unwrap();
+    let a=w.create("a.md","").unwrap();
+    let tx=w.transaction().unwrap();
+    tx.execute("INSERT INTO source(content) VALUES('test')",[]).unwrap();
+    let id=tx.last_insert_rowid();
+    assert!(tx.query_row("SELECT created_ms FROM source WHERE id=?",[id],|r|r.get::<_,i64>(0)).unwrap()>0);
+    tx.commit().unwrap();
+    assert!(link(&mut w,a.id,&[id,-1]).is_err());
+    assert_eq!(link(&mut w,a.id,&[id,id]).unwrap(),1);
+    assert_eq!(link(&mut w,a.id,&[id]).unwrap(),0);
+}

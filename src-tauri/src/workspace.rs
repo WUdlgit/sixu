@@ -254,8 +254,14 @@ impl Workspace {
                 tx.execute_batch(include_str!("import/schema_v2.sql"))?
             }
             1 => tx.execute_batch(include_str!("import/schema_v2.sql"))?,
-            2 => (),
+            2 | 3 => (),
             _ => return Err(invalid("不支持的写作库版本")),
+        }
+        if tx.pragma_query_value(None,"user_version",|r| r.get::<_,i64>(0))? == 2 {
+            tx.execute_batch("ALTER TABLE source ADD COLUMN created_ms INTEGER;
+                CREATE TRIGGER source_creation_time AFTER INSERT ON source WHEN NEW.created_ms IS NULL
+                BEGIN UPDATE source SET created_ms=CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE id=NEW.id; END;
+                PRAGMA user_version=3;")?;
         }
         tx.commit()?;
         let mut this = Self { root, db };

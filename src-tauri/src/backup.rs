@@ -67,7 +67,7 @@ fn verify_db(root: &Path, name: &str) -> Result<()> {
         return Ok(());
     }
     let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    if !matches!(version, 1 | 2) {
+    if !matches!(version, 1 | 2 | 3) {
         return fail("未知写作数据库版本");
     }
     for table in [

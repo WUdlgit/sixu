@@ -51,6 +51,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::list_articles,
             catalog::search_workspace,
+            catalog::list_all_sources,
+            catalog::batch_link_sources,
+            catalog::source_highlights_all,
             settings::get_ai_settings,
             settings::save_ai_settings,
             settings::get_layout_state,
