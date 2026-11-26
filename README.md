@@ -80,3 +80,9 @@ cargo test --offline --locked --release --manifest-path src-tauri/Cargo.toml
 - 阶段开发与验收里程碑记录：[docs/milestones.md](docs/milestones.md)
 - 界面阶段规划：[docs/phase7-plan.md](docs/phase7-plan.md)
 - 仓库开发规范：[AGENTS.md](AGENTS.md)
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
