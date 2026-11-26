@@ -1,6 +1,7 @@
 /**
- * 多窗格并排容器（1～3 个窗格）：
- * 支持添加窗格、关闭窗格、切换窗格类型、拖动分隔条调宽（含键盘微调）以及窗格间焦点切换。
+ * 大圆角浮岛多窗格容器（1～3 个窗格）：
+ * 每个窗格为独立圆角哑光浮岛，彼此以柔和间距分隔条衔接；
+ * 顶栏无底部分割线，与正文/辅助窗格浑然一体。
  */
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -13,11 +14,18 @@ import {
   type PaneKind,
 } from "../layout/model";
 import { CloseIcon, PlusIcon } from "./Icons";
+import { PopoverMenu } from "./PopoverMenu";
+
+export interface PaneChrome {
+  switcher: ReactNode;
+  actions: ReactNode;
+}
 
 interface PaneWorkspaceProps {
   layout: LayoutState;
   paneRefs: React.MutableRefObject<Array<HTMLElement | null>>;
-  renderPaneContent: (kind: PaneKind) => ReactNode;
+  leadingControl?: ReactNode;
+  renderPaneContent: (kind: PaneKind, chrome: PaneChrome) => ReactNode;
   onFocusPane: (index: number) => void;
   onAddPane: (kind: PaneKind) => void;
   onClosePane: (index: number) => void;
@@ -28,6 +36,7 @@ interface PaneWorkspaceProps {
 export function PaneWorkspace({
   layout,
   paneRefs,
+  leadingControl,
   renderPaneContent,
   onFocusPane,
   onAddPane,
@@ -40,7 +49,6 @@ export function PaneWorkspace({
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const dragState = useRef<{ splitterIndex: number; lastX: number } | null>(null);
 
-  // 点击窗格区外部或按 Escape 时关闭“添加窗格”浮层
   useEffect(() => {
     if (menuPaneIndex === null) return;
     function onPointerDown(event: PointerEvent) {
@@ -104,11 +112,92 @@ export function PaneWorkspace({
   const canAdd = layout.panes.length < MAX_PANES && addableKinds.length > 0;
 
   return (
-    <div ref={containerRef} className="pane-workspace" aria-label="多窗格工作区">
+    <div
+      ref={containerRef}
+      className="pane-workspace stage-enter"
+      data-pane-count={layout.panes.length}
+      data-dragging={draggingIndex !== null ? "true" : undefined}
+      aria-label="多窗格工作区"
+    >
       {layout.panes.map((kind, index) => {
         const meta = PANE_META[kind];
         const weight = layout.weights[index] ?? 1 / layout.panes.length;
         const isActive = layout.activePane === index;
+        const isMergedHeader = kind === "editor";
+
+        const switcher = (
+          <div className="pane-switcher-group">
+            {index === 0 && leadingControl}
+            <PopoverMenu
+              label={meta.label}
+              ariaLabel={`窗格 ${index + 1} 类型`}
+              title={`切换窗格类型（快捷键 Alt+${index + 1}）`}
+              triggerClassName="pane-kind-trigger"
+              items={ALL_PANE_KINDS.map((optionKind) => {
+                const inUse = optionKind !== kind && layout.panes.includes(optionKind);
+                return {
+                  value: optionKind,
+                  label: PANE_META[optionKind].label,
+                  meta: inUse ? "已打开" : undefined,
+                  selected: optionKind === kind,
+                };
+              })}
+              onSelect={(next) => onReplacePane(index, next as PaneKind)}
+            />
+          </div>
+        );
+
+        const actions = (
+          <div className="pane-header-actions">
+            {canAdd && (
+              <div className="pane-add-wrap">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="添加并排窗格"
+                  aria-expanded={menuPaneIndex === index}
+                  title="添加并排窗格（最多 3 个）"
+                  onClick={() =>
+                    setMenuPaneIndex((current) => (current === index ? null : index))
+                  }
+                >
+                  <PlusIcon />
+                </button>
+
+                {menuPaneIndex === index && (
+                  <div className="pane-add-menu" role="menu" aria-label="选择要添加的窗格">
+                    {addableKinds.map((candidate) => (
+                      <button
+                        key={candidate}
+                        type="button"
+                        role="menuitem"
+                        className="pane-add-item"
+                        onClick={() => {
+                          setMenuPaneIndex(null);
+                          onAddPane(candidate);
+                        }}
+                      >
+                        + {PANE_META[candidate].label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {layout.panes.length > 1 && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`关闭${meta.label}窗格`}
+                title={`关闭${meta.label}窗格`}
+                onClick={() => onClosePane(index)}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+        );
 
         return (
           <Fragment key={kind}>
@@ -125,82 +214,16 @@ export function PaneWorkspace({
               onFocusCapture={() => onFocusPane(index)}
               onPointerDown={() => onFocusPane(index)}
             >
-              <header className="pane-header">
-                <div className="pane-header-left">
-                  <span className="pane-index" title={`快捷键 Alt+${index + 1}`}>
-                    {index + 1}
-                  </span>
-                  <select
-                    className="pane-kind-select"
-                    aria-label={`窗格 ${index + 1} 类型`}
-                    value={kind}
-                    onChange={(event) => onReplacePane(index, event.target.value as PaneKind)}
-                  >
-                    {ALL_PANE_KINDS.map((optionKind) => {
-                      const inUse =
-                        optionKind !== kind && layout.panes.includes(optionKind);
-                      return (
-                        <option key={optionKind} value={optionKind}>
-                          {PANE_META[optionKind].label}
-                          {inUse ? "（已打开）" : ""}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
+              {!isMergedHeader && (
+                <header className="pane-header">
+                  <div className="pane-header-left">{switcher}</div>
+                  {actions}
+                </header>
+              )}
 
-                <div className="pane-header-actions">
-                  {canAdd && (
-                    <div className="pane-add-wrap">
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label="添加并排窗格"
-                        aria-expanded={menuPaneIndex === index}
-                        title="添加并排窗格（最多 3 个）"
-                        onClick={() =>
-                          setMenuPaneIndex((current) => (current === index ? null : index))
-                        }
-                      >
-                        <PlusIcon />
-                      </button>
-
-                      {menuPaneIndex === index && (
-                        <div className="pane-add-menu" role="menu" aria-label="选择要添加的窗格">
-                          {addableKinds.map((candidate) => (
-                            <button
-                              key={candidate}
-                              type="button"
-                              role="menuitem"
-                              className="pane-add-item"
-                              onClick={() => {
-                                setMenuPaneIndex(null);
-                                onAddPane(candidate);
-                              }}
-                            >
-                              + {PANE_META[candidate].label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {layout.panes.length > 1 && (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={`关闭${meta.label}窗格`}
-                      title={`关闭${meta.label}窗格`}
-                      onClick={() => onClosePane(index)}
-                    >
-                      <CloseIcon />
-                    </button>
-                  )}
-                </div>
-              </header>
-
-              <div className="pane-body">{renderPaneContent(kind)}</div>
+              <div className="pane-body">
+                {renderPaneContent(kind, { switcher, actions })}
+              </div>
             </section>
 
             {index < layout.panes.length - 1 && (

@@ -13,6 +13,12 @@
       {
         "label": "main",
         "title": "思序写作",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 580,
+        "center": true,
+        "decorations": false,
         "create": false
       }
     ],

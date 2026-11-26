@@ -7,15 +7,23 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadAppearance, subscribeAppearance } from "../styles/appearance";
+import { formatFriendlyError } from "../writing/friendlyText";
 import type { Proposal } from "./ai-panel";
 import { SourceEditor, type Article, type HeadingItem } from "./document";
 import { edenEditorExtensions } from "./theme";
+import { ensureMarkdownPath, formatArticleDisplayName } from "../writing/sourceMeta";
 
-type Intent = { kind: "quit" } | { kind: "open" | "create"; path: string };
+const AUTOSAVE_DELAY_MS = 3000;
+
+type Resume = {path:string; cursorUtf16:number; scrollTop:number};
+type Location = {start:number; end:number; query:string};
+type Intent = { kind: "quit" } | { kind: "open" | "create"; path: string; location?: Location };
 
 export interface EditorSession {
   ready: boolean;
   locked: boolean;
+  saving: boolean;
   disabled: boolean;
   editor: SourceEditor | null;
   articlePath: string;
@@ -25,10 +33,11 @@ export interface EditorSession {
   message: string;
   dialogRef: React.RefObject<HTMLDialogElement | null>;
   attachContainer: (el: HTMLDivElement | null) => void;
-  openArticle: (path: string) => void;
+  openArticle: (path: string, location?: Location) => void;
   createArticle: (path: string) => void;
   saveCurrent: () => void;
   renameArticle: (id: number, newPath: string) => Promise<boolean>;
+  deleteArticle: (path: string) => Promise<boolean>;
   undo: () => void;
   jumpToHeading: (pos: number) => void;
   acceptProposal: (proposal: Proposal) => Promise<string>;
@@ -41,15 +50,21 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
   const currentRef = useRef<SourceEditor | null>(null);
   const pendingRef = useRef<Intent | null>(null);
   const lockedRef = useRef(false);
+  const savingRef = useRef(false);
+  const saveInFlightRef = useRef<Promise<void> | null>(null);
+  const autoSavePausedVersionRef = useRef<string | null>(null);
   const closeHandlerRef = useRef<() => void>(() => {});
   const onWorkspaceMutatedRef = useRef(onWorkspaceMutated);
   onWorkspaceMutatedRef.current = onWorkspaceMutated;
 
   const [ready, setReady] = useState(false);
+  const [autosaveEnabled, setAutosaveEnabled] = useState(() => loadAppearance().autosave);
   const [message, setMessage] = useState("");
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
   const [, bump] = useState(0);
   const refresh = useCallback(() => bump((n) => n + 1), []);
+
+  useEffect(() => subscribeAppearance((state) => setAutosaveEnabled(state.autosave)), []);
 
   // 注册窗口关闭与托盘退出统一拦截
   useEffect(() => {
@@ -92,13 +107,16 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
     async (action: () => Promise<void>) => {
       if (lockedRef.current) return;
       lockedRef.current = true;
-      // 异步读写前先冻结编辑区，避免挂起期间的新输入被后续打开/关闭丢弃
+      // 异步切换/退出前冻结编辑区，并等待正在进行的后台保存落盘，避免状态竞态
       setInert(true);
       refresh();
       try {
+        if (saveInFlightRef.current) {
+          await saveInFlightRef.current.catch(() => {});
+        }
         await action();
       } catch (error) {
-        setMessage(String(error));
+        setMessage(formatFriendlyError(error));
       } finally {
         lockedRef.current = false;
         setInert(false);
@@ -108,27 +126,68 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
     [refresh, setInert],
   );
 
-  const saveEditor = useCallback(async (editor: SourceEditor) => {
-    const doc = editor.view.state.doc;
-    const result = await invoke<Article>("save_article", {
-      id: editor.article.id,
-      version: editor.version,
-      text: editor.serialize(),
-    });
-    editor.markSaved(result, doc);
-    setMessage("已保存");
-    onWorkspaceMutatedRef.current();
-  }, []);
+  const saveEditor = useCallback(
+    async (editor: SourceEditor, options?: { silent?: boolean }) => {
+      if (saveInFlightRef.current) {
+        await saveInFlightRef.current.catch(() => {});
+      }
+      const doc = editor.view.state.doc;
+      const version = editor.version;
+      const text = editor.serialize();
+      savingRef.current = true;
+      refresh();
+      let task!: Promise<void>;
+      task = (async () => {
+        try {
+          const result = await invoke<Article>("save_article", {
+            id: editor.article.id,
+            version,
+            text,
+          });
+          if (currentRef.current === editor) {
+            editor.markSaved(result, doc);
+            autoSavePausedVersionRef.current = null;
+          }
+          if (!options?.silent) {
+            setMessage("已保存");
+          }
+          onWorkspaceMutatedRef.current();
+        } finally {
+          savingRef.current = false;
+          if (saveInFlightRef.current === task) {
+            saveInFlightRef.current = null;
+          }
+          refresh();
+        }
+      })();
+      saveInFlightRef.current = task;
+      await task;
+    },
+    [refresh],
+  );
 
   const saveCurrent = useCallback(() => {
     const editor = currentRef.current;
-    if (editor && !pendingRef.current && !editor.view.composing) {
-      void exclusive(() => saveEditor(editor));
+    if (!editor || lockedRef.current || pendingRef.current || editor.view.composing) {
+      return;
     }
-  }, [exclusive, saveEditor]);
+    // 保存正文走无锁后台快照，绝不冻结编辑区打断连续输入
+    void saveEditor(editor, { silent: false }).catch((error) => {
+      setMessage(formatFriendlyError(error));
+    });
+  }, [saveEditor]);
 
+  const queuedWrite = useRef(Promise.resolve());
+  const persist = useCallback((editor: SourceEditor) => {
+    const data = {path:editor.article.path, cursorUtf16:editor.view.state.selection.main.head,
+      scrollTop:editor.view.scrollDOM.scrollTop};
+    queuedWrite.current = queuedWrite.current.then(() => invoke<void>("save_resume_state", data))
+      .catch(e => setMessage(String(e)));
+    return queuedWrite.current;
+  }, []);
   const perform = useCallback(
     async (intent: Intent) => {
+      if (currentRef.current) await persist(currentRef.current);
       if (intent.kind === "quit") {
         await getCurrentWindow().destroy();
         return;
@@ -138,6 +197,7 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
         intent.kind === "open" ? { path: intent.path } : { path: intent.path, text: "" },
       );
 
+      const resume = await invoke<Resume | null>("get_resume_state", {path:article.path}).catch(() => null);
       const mount = containerRef.current ?? document.createElement("div");
       const next = new SourceEditor(
         mount,
@@ -154,15 +214,27 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
 
       currentRef.current?.view.destroy();
       currentRef.current = next;
+      autoSavePausedVersionRef.current = null;
       if (containerRef.current && next.view.dom.parentElement !== containerRef.current) {
         containerRef.current.replaceChildren(next.view.dom);
       }
-      setMessage("");
+      let notice = "";
+      if (intent.location) {
+        const {start,end,query} = intent.location;
+        if (article.text.slice(start,end) === query) {
+          const pos = article.text.slice(0,start).replace(/^\uFEFF/, "").replace(/\r\n?/g,"\n").length;
+          next.view.dispatch({selection:{anchor:pos, head:pos+query.replace(/\r\n?/g,"\n").length},scrollIntoView:true});
+        } else notice = "正文已变化，请重新搜索。";
+      } else if (resume) {
+        next.view.dispatch({selection:{anchor:Math.min(resume.cursorUtf16,next.view.state.doc.length)}});
+        requestAnimationFrame(() => { if (currentRef.current===next) next.view.scrollDOM.scrollTop=resume.scrollTop; });
+      }
+      setMessage(notice);
       setHeadings(next.headings());
       onWorkspaceMutatedRef.current();
       refresh();
     },
-    [refresh, saveCurrent],
+    [refresh, saveCurrent, persist],
   );
 
   const request = useCallback(
@@ -182,6 +254,15 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
     [exclusive, perform],
   );
 
+  const interacted = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    void invoke<Resume|null>("get_resume_state").then(last => {
+      if (active && last && !interacted.current && !currentRef.current && !lockedRef.current) request({kind:"open",path:last.path});
+    }).catch(e => {if (active) setMessage(String(e));});
+    return () => {active=false;};
+  }, [ready,request]);
   closeHandlerRef.current = () => request({ kind: "quit" });
 
   const resolveUnsaved = useCallback(
@@ -262,7 +343,7 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
 
   const renameArticle = useCallback(
     async (id: number, rawPath: string): Promise<boolean> => {
-      const nextPath = rawPath.trim();
+      const nextPath = ensureMarkdownPath(rawPath);
       if (!nextPath || lockedRef.current || pendingRef.current) return false;
       let ok = false;
       await exclusive(async () => {
@@ -270,7 +351,29 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
         if (currentRef.current && currentRef.current.article.id === id) {
           currentRef.current.updatePath(nextPath);
         }
-        setMessage(`已重命名为 ${nextPath}`);
+        setMessage(`已重命名为 ${formatArticleDisplayName(nextPath)}`);
+        onWorkspaceMutatedRef.current();
+        ok = true;
+      });
+      return ok;
+    },
+    [exclusive],
+  );
+
+  const deleteArticle = useCallback(
+    async (rawPath: string): Promise<boolean> => {
+      const targetPath = rawPath.trim();
+      if (!targetPath || lockedRef.current || pendingRef.current) return false;
+      let ok = false;
+      await exclusive(async () => {
+        await invoke("delete_article", { path: targetPath });
+        if (currentRef.current && currentRef.current.article.path === targetPath) {
+          currentRef.current.view.destroy();
+          currentRef.current = null;
+          containerRef.current?.replaceChildren();
+          setHeadings([]);
+        }
+        setMessage(`已删除 ${targetPath}`);
         onWorkspaceMutatedRef.current();
         ok = true;
       });
@@ -280,19 +383,21 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
   );
 
   const openArticle = useCallback(
-    (path: string) => {
+    (path: string, location?:Location) => {
+      interacted.current = true;
       const trimmed = path.trim();
       if (!trimmed) return;
-      request({ kind: "open", path: trimmed });
+      request({ kind: "open", path: trimmed, location });
     },
     [request],
   );
 
   const createArticle = useCallback(
     (path: string) => {
-      const trimmed = path.trim();
-      if (!trimmed) return;
-      request({ kind: "create", path: trimmed });
+      const normalized = ensureMarkdownPath(path);
+      if (!normalized) return;
+      interacted.current = true;
+      request({ kind: "create", path: normalized });
     },
     [request],
   );
@@ -307,10 +412,52 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
 
   const editor = currentRef.current;
   const range = editor?.view.state.selection.main;
+  const docGeneration = editor?.generation ?? 0;
+
+  // 停笔 3 秒后静默自动保存（避开中文输入法组合态、弹窗与冲突版本，且不冻结编辑区）
+  useEffect(() => {
+    if (!autosaveEnabled || !editor || !editor.dirty) return;
+    if (lockedRef.current || pendingRef.current) return;
+    if (autoSavePausedVersionRef.current === editor.version) return;
+
+    const timer = window.setTimeout(() => {
+      const active = currentRef.current;
+      if (
+        !active ||
+        active !== editor ||
+        !active.dirty ||
+        lockedRef.current ||
+        pendingRef.current ||
+        savingRef.current ||
+        active.view.composing ||
+        autoSavePausedVersionRef.current === active.version
+      ) {
+        return;
+      }
+      void saveEditor(active, { silent: true }).catch((error) => {
+        autoSavePausedVersionRef.current = active.version;
+        setMessage(formatFriendlyError(error));
+      });
+    }, AUTOSAVE_DELAY_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [autosaveEnabled, editor, docGeneration, saveEditor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    let timer:number;
+    const schedule = () => {clearTimeout(timer); timer=window.setTimeout(() => {
+      if (currentRef.current===editor && !lockedRef.current) void persist(editor);
+    },350);};
+    schedule();
+    editor.view.scrollDOM.addEventListener("scroll",schedule);
+    return () => {clearTimeout(timer);editor.view.scrollDOM.removeEventListener("scroll",schedule);};
+  },[editor,range?.head,editor?.article.path,persist]);
 
   return {
     ready,
     locked: lockedRef.current,
+    saving: savingRef.current,
     disabled: !ready || lockedRef.current,
     editor,
     articlePath: editor?.article.path ?? "",
@@ -324,6 +471,7 @@ export function useEditorSession(onWorkspaceMutated: () => void): EditorSession 
     createArticle,
     saveCurrent,
     renameArticle,
+    deleteArticle,
     undo,
     jumpToHeading,
     acceptProposal,

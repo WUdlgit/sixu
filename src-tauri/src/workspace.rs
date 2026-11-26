@@ -40,6 +40,60 @@ pub struct ArticleEntry {
     pub path: String,
     pub id: Option<i64>,
     pub modified_ms: i64,
+    pub excerpt: String,
+}
+
+fn read_article_excerpt(path: &Path) -> String {
+    let Ok(file) = fs::File::open(path) else {
+        return String::new();
+    };
+    let mut buf = Vec::new();
+    if file.take(4096).read_to_end(&mut buf).is_err() {
+        return String::new();
+    }
+    let raw = String::from_utf8_lossy(&buf);
+    let text = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let mut lines = text.lines().peekable();
+    if lines.peek().is_some_and(|l| l.trim() == "---") {
+        lines.next();
+        for line in lines.by_ref() {
+            if line.trim() == "---" || line.trim() == "..." {
+                break;
+            }
+        }
+    }
+    let mut parts = Vec::new();
+    let mut char_count = 0usize;
+    let mut in_fence = false;
+    for line in lines {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence || trimmed.is_empty() || trimmed.starts_with("<!--") {
+            continue;
+        }
+        let cleaned = trimmed
+            .trim_start_matches('#')
+            .trim_start_matches('>')
+            .trim_start_matches(['-', '*', '+'])
+            .trim();
+        if cleaned.is_empty() {
+            continue;
+        }
+        parts.push(cleaned);
+        char_count += cleaned.chars().count();
+        if char_count >= 160 {
+            break;
+        }
+    }
+    let joined = parts.join(" ");
+    let mut excerpt: String = joined.chars().take(150).collect();
+    if joined.chars().count() > 150 {
+        excerpt.push('…');
+    }
+    excerpt
 }
 
 pub struct Workspace {
@@ -318,6 +372,7 @@ impl Workspace {
                     path: rel,
                     id,
                     modified_ms,
+                    excerpt: read_article_excerpt(&path),
                 });
             }
         }
@@ -387,6 +442,60 @@ impl Workspace {
         tx.commit()?;
         Ok(doc)
     }
+    pub fn delete_article(&mut self, rel: &str) -> Result<()> {
+        use rusqlite::OptionalExtension;
+        let file = checked_path(&self.root, rel, false)?;
+        let tx = self.transaction()?;
+        let key = rel.to_lowercase();
+        let article_id: Option<i64> = tx
+            .query_row("SELECT id FROM article WHERE path_key=?", [&key], |r| r.get(0))
+            .optional()?;
+        if let Some(id) = article_id {
+            let has_table = |name: &str| -> rusqlite::Result<bool> {
+                Ok(tx
+                    .query_row(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                        [name],
+                        |_| Ok(()),
+                    )
+                    .optional()?
+                    .is_some())
+            };
+            if has_table("import_card_origin")? {
+                tx.execute(
+                    "DELETE FROM import_card_origin WHERE idea IN (SELECT id FROM idea WHERE article=?)",
+                    [id],
+                )?;
+            }
+            for table in [
+                "import_resume_message",
+                "import_resume",
+                "import_adoption",
+                "import_link",
+                "import_revision",
+                "import_project",
+            ] {
+                if has_table(table)? {
+                    tx.execute(&format!("DELETE FROM {table} WHERE article=?"), [id])?;
+                }
+            }
+            tx.execute("DELETE FROM chapter_item WHERE article=?", [id])?;
+            tx.execute("DELETE FROM chapter WHERE article=?", [id])?;
+            tx.execute("DELETE FROM idea WHERE article=?", [id])?;
+            tx.execute("DELETE FROM article_source WHERE article=?", [id])?;
+            tx.execute("DELETE FROM article_discussion WHERE article=?", [id])?;
+            tx.execute("DELETE FROM pending_move WHERE article=?", [id])?;
+            tx.execute("DELETE FROM article WHERE id=?", [id])?;
+        }
+        match fs::remove_file(&file) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn rename(&mut self, id: i64, new_path: &str) -> Result<()> {
         let tx = Self::begin(&mut self.db, &self.root)?;
         let old: String =

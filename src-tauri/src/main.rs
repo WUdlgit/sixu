@@ -75,6 +75,10 @@ fn main() {
             maintenance::list_backups,
             maintenance::create_backup_now,
             maintenance::restore_backup,
+            maintenance::default_restore_target,
+            maintenance::pick_backup_source,
+            maintenance::pick_restore_directory,
+            maintenance::restart_app,
             ai::stream_ai,
             ai::cancel_ai,
             data_directory,
@@ -83,8 +87,11 @@ fn main() {
             commands::open_article,
             commands::save_article,
             commands::rename_article,
+            commands::delete_article,
+            commands::delete_discussion,
             commands::change_writing,
             commands::article_discussions,
+            commands::free_discussions,
             commands::article_context
         ])
         .setup(|app| {

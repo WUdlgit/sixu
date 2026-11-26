@@ -15,6 +15,7 @@ export interface ArticleEntry {
   path: string;
   id: number | null;
   modified_ms: number;
+  excerpt?: string;
 }
 
 export interface BackupCandidate {

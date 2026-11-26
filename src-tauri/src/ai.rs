@@ -19,7 +19,7 @@ pub enum Mode {
 #[derive(Deserialize)]
 pub struct Request {
     id: String,
-    article: i64,
+    article: Option<i64>,
     discussion: Option<i64>,
     mode: Mode,
     prompt: String,
@@ -189,21 +189,28 @@ async fn complete(
 
 fn history(
     w: &mut Workspace,
-    article: i64,
+    article: Option<i64>,
     discussion: Option<i64>,
 ) -> Result<Vec<(i64, String, String)>, String> {
     let tx = w.transaction().map_err(|e| e.to_string())?;
-    tx.query_row("SELECT id FROM article WHERE id=?", [article], |_| Ok(()))
-        .map_err(|_| "文章不存在")?;
+    if let Some(article_id) = article {
+        tx.query_row("SELECT id FROM article WHERE id=?", [article_id], |_| Ok(()))
+            .map_err(|_| "文章不存在")?;
+    }
     let Some(d) = discussion else {
         return Ok(vec![]);
     };
-    tx.query_row(
-        "SELECT 1 FROM article_discussion WHERE article=? AND discussion=?",
-        [article, d],
-        |_| Ok(()),
-    )
-    .map_err(|_| "讨论未关联本文")?;
+    if let Some(article_id) = article {
+        tx.query_row(
+            "SELECT 1 FROM article_discussion WHERE article=? AND discussion=?",
+            [article_id, d],
+            |_| Ok(()),
+        )
+        .map_err(|_| "讨论未关联本文")?;
+    } else {
+        tx.query_row("SELECT id FROM discussion WHERE id=?", [d], |_| Ok(()))
+            .map_err(|_| "讨论不存在")?;
+    }
     let mut q = tx
         .prepare("SELECT id,role,body FROM message WHERE discussion=? ORDER BY id")
         .map_err(|e| e.to_string())?;
@@ -223,11 +230,15 @@ fn record(
     let tx = w.transaction().map_err(|e| e.to_string())?;
     let write = || -> rusqlite::Result<i64> {
         let id = if let Some(id) = req.discussion {
-            tx.query_row(
-                "SELECT 1 FROM article_discussion WHERE article=? AND discussion=?",
-                [req.article, id],
-                |_| Ok(()),
-            )?;
+            if let Some(article_id) = req.article {
+                tx.query_row(
+                    "SELECT 1 FROM article_discussion WHERE article=? AND discussion=?",
+                    [article_id, id],
+                    |_| Ok(()),
+                )?;
+            } else {
+                tx.query_row("SELECT id FROM discussion WHERE id=?", [id], |_| Ok(()))?;
+            }
             let last: Option<i64> = tx.query_row(
                 "SELECT max(id) FROM message WHERE discussion=?",
                 [id],
@@ -241,10 +252,12 @@ fn record(
             let title: String = req.prompt.chars().take(40).collect();
             tx.execute("INSERT INTO discussion(title) VALUES(?)", [title])?;
             let id = tx.last_insert_rowid();
-            tx.execute(
-                "INSERT INTO article_discussion VALUES(?,?)",
-                [req.article, id],
-            )?;
+            if let Some(article_id) = req.article {
+                tx.execute(
+                    "INSERT INTO article_discussion VALUES(?,?)",
+                    [article_id, id],
+                )?;
+            }
             id
         };
         for (role, body) in [("user", req.prompt.as_str()), ("assistant", answer)] {
@@ -289,7 +302,10 @@ pub async fn stream_ai(
     )?;
     let prior = rows.last().map(|r| r.0);
     let system = match request.mode {
-        Mode::Chat => "你是中文写作助手，结合用户提供的正文回答问题。",
+        Mode::Chat if request.context.trim().is_empty() => {
+            "你是中文写作助手，协助用户构思、探讨与打磨想法。"
+        }
+        Mode::Chat => "你是中文写作助手，结合用户提供的正文或参考资料回答问题。",
         Mode::Edit => {
             "根据要求改写选区。仅输出替换原文的 Markdown 文本，不添加解释或外层代码围栏。"
         }
@@ -308,7 +324,12 @@ pub async fn stream_ai(
             messages.push(json!({"role":role,"content":body}));
         }
     }
-    messages.push(json!({"role":"user","content":format!("{}\n\n参考文本：\n{}",request.prompt,request.context)}));
+    let user_content = if request.context.trim().is_empty() {
+        request.prompt.clone()
+    } else {
+        format!("{}\n\n参考文本：\n{}", request.prompt, request.context)
+    };
+    messages.push(json!({"role":"user","content":user_content}));
     let config = crate::settings::effective(&app)?;
     let (stop, cancel) = oneshot::channel();
     {

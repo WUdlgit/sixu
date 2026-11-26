@@ -1,14 +1,18 @@
 /**
- * 导入与恢复向导弹窗（阶段 7e）：
+ * 导入与恢复向导弹窗（Eden 哑光分层与克制单点亮白主按钮）：
  * 1. 导入旧版 .ngbackup → 实时进度 → 对账报告摘要（成功、仅保全、待核对）→ 通过对账时提示重启生效，
  *    存在待核对项（退出码 2 情形）时清晰展示待核对清单且禁止设为活动工作区。
  * 2. 备份恢复到空目录 → 实时进度 → 展示所用快照并提示重启生效。
  */
 
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import type { BackupCandidate } from "../layout/storage";
+import { formatFriendlyError, formatImportTableLabel } from "../writing/friendlyText";
+import { useSlidingIndicator } from "../styles/motion";
+import { CloseIcon } from "./Icons";
 
 interface ImportReport {
   format: number;
@@ -36,6 +40,7 @@ interface RestoredResult {
 
 interface MaintenanceModalProps {
   open: boolean;
+  initialTab?: "import" | "restore";
   onClose: () => void;
   onBackupUpdated: () => void;
 }
@@ -51,9 +56,16 @@ const STAGE_LABELS: Record<string, string> = {
   failed: "操作失败",
 };
 
-export function MaintenanceModal({ open, onClose, onBackupUpdated }: MaintenanceModalProps) {
+export function MaintenanceModal({
+  open,
+  initialTab = "import",
+  onClose,
+  onBackupUpdated,
+}: MaintenanceModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<"import" | "restore">("import");
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [tab, setTab] = useState<"import" | "restore">(initialTab);
+  const tabIndicator = useSlidingIndicator(tabsRef, `${open}-${tab}`);
 
   const [sourcePath, setSourcePath] = useState("");
   const [importBusy, setImportBusy] = useState(false);
@@ -72,12 +84,55 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open) {
+      setTab(initialTab);
       if (!dialog.open) dialog.showModal();
       void loadBackups();
+      void invoke<string>("default_restore_target")
+        .then((dir) => setRestoreTarget((cur) => (cur.trim() ? cur : dir)))
+        .catch(() => {});
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, initialTab]);
+
+  // 打开导入页时支持直接把 .ngbackup 文件或目录拖进窗口自动填入路径
+  useEffect(() => {
+    if (!open || tab !== "import") return;
+    let active = true;
+    const unlistenPromise = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (!active || payload.type !== "drop" || payload.paths.length === 0) return;
+      setSourcePath(payload.paths[0]);
+      setImportError("");
+    });
+    return () => {
+      active = false;
+      void unlistenPromise.then((unlisten) => unlisten()).catch(() => {});
+    };
+  }, [open, tab]);
+
+  async function handlePickBackupFile() {
+    try {
+      const picked = await invoke<string | null>("pick_backup_source");
+      if (picked) {
+        setSourcePath(picked);
+        setImportError("");
+      }
+    } catch (e) {
+      setImportError(formatFriendlyError(e));
+    }
+  }
+
+  async function handlePickRestoreDir() {
+    try {
+      const picked = await invoke<string | null>("pick_restore_directory");
+      if (picked) {
+        setRestoreTarget(picked);
+        setRestoreError("");
+      }
+    } catch (e) {
+      setRestoreError(formatFriendlyError(e));
+    }
+  }
 
   async function loadBackups() {
     try {
@@ -168,9 +223,11 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
     }
   }
 
-  function requestCloseForRestart() {
+  function requestRestartNow() {
     onClose();
-    void getCurrentWindow().close();
+    void invoke("restart_app").catch(() => {
+      void getCurrentWindow().close();
+    });
   }
 
   const mappedEntries = importResult
@@ -191,7 +248,14 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
       }}
     >
       <header className="modal-header">
-        <div className="drawer-tabs" role="tablist" aria-label="导入与恢复向导">
+        <div
+          ref={tabsRef}
+          className="drawer-tabs"
+          data-indicator={tabIndicator.ready ? "ready" : undefined}
+          role="tablist"
+          aria-label="导入与恢复向导"
+        >
+          <span className="segment-indicator" style={tabIndicator.style} aria-hidden="true" />
           <button
             type="button"
             role="tab"
@@ -214,32 +278,48 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
         <h2 id="maintenance-modal-title" className="sr-only">
           导入与恢复向导
         </h2>
-        <button type="button" className="toolbar-btn" onClick={onClose}>
-          关闭
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="关闭"
+          title="关闭"
+          onClick={onClose}
+        >
+          <CloseIcon />
         </button>
       </header>
 
       <div className="modal-body">
         {tab === "import" && (
-          <section className="modal-section" aria-label="旧版备份导入向导">
+          <section key="tab-import" className="modal-section stage-enter" aria-label="旧版备份导入向导">
             <p className="meta-muted">
-              输入旧版 `.ngbackup` 文件路径（或已停止写入的旧目录副本）。导入产物会生成在独立目录并执行逐字节与关系对账；不会修改原始文件。
+              将旧版 `.ngbackup` 备份文件直接拖到本窗口，或点击右侧「选择文件」。导入会生成在独立目录并逐字节核对，不会改动原文件。
             </p>
             <form className="writing-form" onSubmit={(e) => void handleImport(e)}>
               <label className="form-field">
-                <span>旧版备份路径（.ngbackup）</span>
-                <input
-                  className="inline-input"
-                  aria-label="旧版备份路径"
-                  value={sourcePath}
-                  onChange={(e) => setSourcePath(e.target.value)}
-                  placeholder="例如：D:\backups\sample.ngbackup"
-                />
+                <span>旧版备份文件（.ngbackup）</span>
+                <div className="path-picker-row">
+                  <input
+                    className="inline-input"
+                    aria-label="旧版备份路径"
+                    value={sourcePath}
+                    onChange={(e) => setSourcePath(e.target.value)}
+                    placeholder="拖入 .ngbackup 文件，或点击右侧选择…"
+                  />
+                  <button
+                    type="button"
+                    className="btn-ghost btn-xs"
+                    disabled={importBusy}
+                    onClick={() => void handlePickBackupFile()}
+                  >
+                    选择文件
+                  </button>
+                </div>
               </label>
               <div className="drawer-create-actions">
                 <button
                   type="submit"
-                  className="toolbar-btn toolbar-btn-primary"
+                  className="btn-primary"
                   disabled={importBusy || !sourcePath.trim()}
                 >
                   {importBusy ? "导入中…" : "开始导入"}
@@ -271,7 +351,7 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
                   </span>
                 </div>
 
-                <p className="meta-muted">产物目录：{importResult.workspace}</p>
+                <p className="meta-muted report-path">产物目录：{importResult.workspace}</p>
 
                 {importResult.report.issues.length > 0 && (
                   <div className="report-issues" aria-label="待核对项清单">
@@ -293,7 +373,7 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
                     <p className="meta-muted">正文文件：{fileCount} 篇</p>
                     {mappedEntries.map(([k, v]) => (
                       <p key={k} className="meta-muted">
-                        {k}：{v}
+                        {formatImportTableLabel(k)}：{v}
                       </p>
                     ))}
                   </div>
@@ -302,11 +382,11 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
                     <h4>仅保全</h4>
                     <p className="meta-muted">原始保全文件：{preservedCount}</p>
                     {archivedEntries.length === 0 ? (
-                      <p className="meta-muted">无额外未知表</p>
+                      <p className="meta-muted">无额外未知数据</p>
                     ) : (
                       archivedEntries.map(([k, v]) => (
                         <p key={k} className="meta-muted">
-                          表 {k}：{v} 行
+                          {formatImportTableLabel(k)}：{v} 条
                         </p>
                       ))
                     )}
@@ -316,14 +396,14 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
                 {importResult.report.verified && importResult.restart_required && (
                   <div className="report-activate-bar">
                     <p className="meta-muted">
-                      已自动设为下次启动的活动工作区，关闭并重新打开思序写作即可生效。
+                      已设为下次启动的活动工作区，点击右侧按钮立即重启思序写作即可生效。
                     </p>
                     <button
                       type="button"
-                      className="toolbar-btn toolbar-btn-primary"
-                      onClick={requestCloseForRestart}
+                      className="btn-primary btn-xs"
+                      onClick={requestRestartNow}
                     >
-                      立即关闭以重启
+                      立即重启生效
                     </button>
                   </div>
                 )}
@@ -333,14 +413,14 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
         )}
 
         {tab === "restore" && (
-          <section className="modal-section" aria-label="备份恢复向导">
+          <section key="tab-restore" className="modal-section stage-enter" aria-label="备份恢复向导">
             <div className="writing-pane-bar">
               <span className="meta-muted">
                 当前工作区可用快照：{backups.filter((b) => b.error === null).length} 份
               </span>
               <button
                 type="button"
-                className="toolbar-btn"
+                className="btn-ghost btn-xs"
                 disabled={restoreBusy}
                 onClick={() => void handleBackupNow()}
               >
@@ -350,25 +430,50 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
 
             <form className="writing-form" onSubmit={(e) => void handleRestore(e)}>
               <label className="form-field">
-                <span>恢复目标目录（必须为空目录或尚不存在，且父目录须存在）</span>
-                <input
-                  className="inline-input"
-                  aria-label="恢复目标目录"
-                  value={restoreTarget}
-                  onChange={(e) => setRestoreTarget(e.target.value)}
-                  placeholder="例如：D:\sixu-restored\workspace-01"
-                />
+                <span>恢复存放位置（已自动准备可用目录）</span>
+                <div className="path-picker-row">
+                  <input
+                    className="inline-input"
+                    aria-label="恢复目标目录"
+                    value={restoreTarget}
+                    onChange={(e) => setRestoreTarget(e.target.value)}
+                    placeholder="自动生成恢复目录…"
+                  />
+                  <button
+                    type="button"
+                    className="btn-ghost btn-xs"
+                    disabled={restoreBusy}
+                    onClick={() => void handlePickRestoreDir()}
+                  >
+                    更改位置
+                  </button>
+                </div>
               </label>
               <div className="drawer-create-actions">
                 <button
                   type="submit"
-                  className="toolbar-btn toolbar-btn-primary"
-                  disabled={restoreBusy || !restoreTarget.trim()}
+                  className="btn-primary"
+                  disabled={restoreBusy || !restoreTarget.trim() || backups.filter((b) => b.error === null).length === 0}
                 >
                   {restoreBusy ? "恢复中…" : "恢复最新可用快照"}
                 </button>
               </div>
             </form>
+
+            {backups.length > 0 && (
+              <ul className="backup-list" aria-label="最近备份列表" style={{ marginTop: 12 }}>
+                {backups.map((item) => (
+                  <li key={item.file} className="backup-row">
+                    <span className="backup-file" title={item.file}>
+                      {item.file}
+                    </span>
+                    <span className={item.error ? "status-tag-danger" : "status-tag-ok"}>
+                      {item.error ? `校验失败：${item.error}` : "已校验"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {restoreStage && (
               <p className="meta-muted" role="status">
@@ -395,10 +500,10 @@ export function MaintenanceModal({ open, onClose, onBackupUpdated }: Maintenance
                   </p>
                   <button
                     type="button"
-                    className="toolbar-btn toolbar-btn-primary"
-                    onClick={requestCloseForRestart}
+                    className="btn-primary btn-xs"
+                    onClick={requestRestartNow}
                   >
-                    立即关闭以重启
+                    立即重启生效
                   </button>
                 </div>
               </div>

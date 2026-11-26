@@ -1,15 +1,17 @@
 /**
- * 构思与章节窗格（阶段 7d）：
- * 展示构思卡列表（标注未归章节卡片、增删改、放入章节）与章节列表（新增、重命名、
- * 拖动排序、条目拖动排序、放入讨论消息、删除条目、来源追溯至素材高亮或原讨论消息）。
+ * 构思与章节窗格（Eden 折叠触发 + Popover 归入 + hover 显隐轻量操作）：
+ * 彻底移除常驻 <select> 与满屏带框按钮，保留完整构思卡增删改、章节拖动/按钮排序、
+ * 构思/讨论归入章节及来源追溯功能。
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type {
   ChapterEntry,
   IdeaItem,
   WritingContextController,
 } from "../writing/useWritingContext";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { PopoverMenu } from "./PopoverMenu";
 
 interface OutlinePaneProps {
   writing: WritingContextController;
@@ -31,22 +33,33 @@ export function OutlinePane({
 }: OutlinePaneProps) {
   const { articleId, data, loading, busy, error } = writing;
 
+  const [creatingIdea, setCreatingIdea] = useState(false);
   const [ideaDraft, setIdeaDraft] = useState("");
   const [editingIdeaId, setEditingIdeaId] = useState<number | null>(null);
   const [editingIdeaText, setEditingIdeaText] = useState("");
-  const [ideaTargetChapter, setIdeaTargetChapter] = useState<Record<number, number>>({});
 
+  const [creatingChapter, setCreatingChapter] = useState(false);
   const [chapterDraft, setChapterDraft] = useState("");
   const [renamingChapterId, setRenamingChapterId] = useState<number | null>(null);
   const [renamingChapterTitle, setRenamingChapterTitle] = useState("");
-  const [chapterMessageSelection, setChapterMessageSelection] = useState<Record<number, string>>({});
 
   const [dragChapterId, setDragChapterId] = useState<number | null>(null);
+  const [dragOverChapterId, setDragOverChapterId] = useState<number | null>(null);
   const [dragItem, setDragItem] = useState<{ chapterId: number; itemId: number } | null>(null);
+  const [dragOverItemId, setDragOverItemId] = useState<number | null>(null);
+  const [pendingDeleteIdea, setPendingDeleteIdea] = useState<IdeaItem | null>(null);
+  const [notice, setNotice] = useState("");
+  const noticeTimerRef = useRef<number | null>(null);
+
+  function showNotice(text: string) {
+    setNotice(text);
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setNotice(""), 2400);
+  }
 
   if (articleId === null) {
     return (
-      <div className="pane-placeholder">
+      <div className="pane-empty-state">
         <h2>构思与章节</h2>
         <p>请先打开一篇已建档的 Markdown 文稿，整理构思卡、编排章节顺序并追溯条目来源。</p>
       </div>
@@ -65,7 +78,10 @@ export function OutlinePane({
   async function handleCreateIdea(event: React.FormEvent) {
     event.preventDefault();
     const ok = await writing.addIdea(ideaDraft, null, null);
-    if (ok) setIdeaDraft("");
+    if (ok) {
+      setIdeaDraft("");
+      setCreatingIdea(false);
+    }
   }
 
   async function handleSaveIdea(ideaId: number) {
@@ -76,7 +92,10 @@ export function OutlinePane({
   async function handleCreateChapter(event: React.FormEvent) {
     event.preventDefault();
     const ok = await writing.addChapter(chapterDraft);
-    if (ok) setChapterDraft("");
+    if (ok) {
+      setChapterDraft("");
+      setCreatingChapter(false);
+    }
   }
 
   async function handleSaveChapterTitle(chapterId: number) {
@@ -94,7 +113,12 @@ export function OutlinePane({
     await writing.reorderChapters(orderedIds);
   }
 
-  async function moveItem(chapterId: number, items: ChapterEntry[], fromIndex: number, toIndex: number) {
+  async function moveItem(
+    chapterId: number,
+    items: ChapterEntry[],
+    fromIndex: number,
+    toIndex: number,
+  ) {
     if (fromIndex === toIndex || toIndex < 0 || toIndex >= items.length) return;
     const orderedIds = reorderArray(
       items.map((i) => i.id),
@@ -122,40 +146,59 @@ export function OutlinePane({
           {error}
         </p>
       )}
-      {loading && <p className="placeholder-card-text">正在读取构思与章节…</p>}
+      {notice && !error && (
+        <p className="editor-status-banner" role="status">
+          {notice}
+        </p>
+      )}
+      {loading && <p className="empty-hint">正在读取构思与章节…</p>}
 
       {/* 构思卡区块 */}
       <div className="writing-section">
         <header className="writing-section-head">
-          <h3>构思卡（{data.ideas.length}）</h3>
+          <h3>
+            构思卡 <span className="section-count">{data.ideas.length}</span>
+          </h3>
+          <button
+            type="button"
+            className="btn-ghost btn-xs"
+            disabled={busy}
+            onClick={() => setCreatingIdea((v) => !v)}
+          >
+            {creatingIdea ? "取消" : "+ 新构思"}
+          </button>
         </header>
 
-        <form className="inline-create-row" onSubmit={(e) => void handleCreateIdea(e)}>
-          <input
-            className="inline-input"
-            aria-label="新建构思卡内容"
-            value={ideaDraft}
-            onChange={(e) => setIdeaDraft(e.target.value)}
-            placeholder="记录一条新构思…"
-          />
-          <button
-            type="submit"
-            className="toolbar-btn toolbar-btn-primary"
-            disabled={busy || !ideaDraft.trim()}
-          >
-            添加构思
-          </button>
-        </form>
+        {creatingIdea && (
+          <form className="inline-create-row" onSubmit={(e) => void handleCreateIdea(e)}>
+            <input
+              className="inline-input"
+              aria-label="新建构思卡内容"
+              value={ideaDraft}
+              onChange={(e) => setIdeaDraft(e.target.value)}
+              placeholder="记录一条新构思，回车添加…"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setCreatingIdea(false);
+              }}
+              autoFocus
+            />
+            <button
+              type="submit"
+              className="btn-primary btn-xs"
+              disabled={busy || !ideaDraft.trim()}
+            >
+              添加构思
+            </button>
+          </form>
+        )}
 
         {data.ideas.length === 0 ? (
-          <p className="meta-muted">暂无构思卡，可在此新建或在素材高亮处一键生成。</p>
+          <p className="meta-muted">暂无构思卡，可点击右上角新建或在素材高亮处一键生成。</p>
         ) : (
           <div className="idea-list" aria-label="构思卡列表">
             {data.ideas.map((idea) => {
               const unplaced = !placedIdeaIds.has(idea.id);
               const trace = resolveIdeaTrace(idea);
-              const selectedChapterId =
-                ideaTargetChapter[idea.id] ?? data.chapters[0]?.id ?? 0;
 
               return (
                 <article key={idea.id} className="eden-card idea-card" data-idea-id={idea.id}>
@@ -167,11 +210,12 @@ export function OutlinePane({
                         value={editingIdeaText}
                         onChange={(e) => setEditingIdeaText(e.target.value)}
                         rows={3}
+                        autoFocus
                       />
                       <div className="drawer-create-actions">
                         <button
                           type="button"
-                          className="toolbar-btn toolbar-btn-primary"
+                          className="btn-primary btn-xs"
                           disabled={busy || !editingIdeaText.trim()}
                           onClick={() => void handleSaveIdea(idea.id)}
                         >
@@ -179,7 +223,7 @@ export function OutlinePane({
                         </button>
                         <button
                           type="button"
-                          className="toolbar-btn"
+                          className="btn-ghost btn-xs"
                           onClick={() => setEditingIdeaId(null)}
                         >
                           取消
@@ -188,24 +232,44 @@ export function OutlinePane({
                     </div>
                   ) : (
                     <>
+                      <p className="idea-text">{idea.text}</p>
                       <div className="idea-card-top">
-                        <span className="meta-pill">构思 #{idea.id}</span>
+                        <span className="idea-meta-lead">
+                          <span className="kind-dot" data-kind="quote" aria-hidden="true" />
+                          <span className="card-id-tag">构思</span>
+                        </span>
                         {unplaced && <span className="status-tag-warn">未归章节</span>}
                       </div>
-                      <p className="idea-text">{idea.text}</p>
-                      <div className="idea-card-actions">
+                      <div className="idea-card-actions card-hover-actions">
                         {trace && (
                           <button
                             type="button"
-                            className="toolbar-btn"
+                            className="btn-ghost btn-xs"
                             onClick={() => onTraceHighlight(trace.sourceId, trace.highlightId)}
                           >
-                            追溯高亮
+                            追溯摘录
                           </button>
+                        )}
+                        {data.chapters.length > 0 && (
+                          <PopoverMenu
+                            label="放入章节"
+                            ariaLabel={`选择构思 ${idea.id} 归入章节`}
+                            triggerClassName="btn-ghost btn-xs"
+                            disabled={busy}
+                            items={data.chapters.map((ch) => ({
+                              value: String(ch.id),
+                              label: ch.title,
+                            }))}
+                            onSelect={async (chId) => {
+                              const chapter = data.chapters.find((c) => c.id === Number(chId));
+                              const ok = await writing.placeIdea(Number(chId), idea.id);
+                              if (ok && chapter) showNotice(`已放入「${chapter.title}」`);
+                            }}
+                          />
                         )}
                         <button
                           type="button"
-                          className="toolbar-btn toolbar-btn-ghost"
+                          className="btn-ghost btn-xs"
                           disabled={busy}
                           onClick={() => {
                             setEditingIdeaId(idea.id);
@@ -216,42 +280,13 @@ export function OutlinePane({
                         </button>
                         <button
                           type="button"
-                          className="toolbar-btn toolbar-btn-danger"
+                          className="btn-ghost-danger btn-xs"
                           disabled={busy}
-                          onClick={() => void writing.deleteIdea(idea.id)}
+                          onClick={() => setPendingDeleteIdea(idea)}
                         >
                           删除
                         </button>
                       </div>
-                      {data.chapters.length > 0 && (
-                        <div className="place-row">
-                          <select
-                            className="eden-select"
-                            aria-label={`选择构思 ${idea.id} 归入章节`}
-                            value={selectedChapterId}
-                            onChange={(e) =>
-                              setIdeaTargetChapter((prev) => ({
-                                ...prev,
-                                [idea.id]: Number(e.target.value),
-                              }))
-                            }
-                          >
-                            {data.chapters.map((ch) => (
-                              <option key={ch.id} value={ch.id}>
-                                {ch.title}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            className="toolbar-btn"
-                            disabled={busy || !selectedChapterId}
-                            onClick={() => void writing.placeIdea(selectedChapterId, idea.id)}
-                          >
-                            放入章节
-                          </button>
-                        </div>
-                      )}
                     </>
                   )}
                 </article>
@@ -264,25 +299,41 @@ export function OutlinePane({
       {/* 章节与条目区块 */}
       <div className="writing-section">
         <header className="writing-section-head">
-          <h3>章节编排（{data.chapters.length}）</h3>
+          <h3>
+            章节编排 <span className="section-count">{data.chapters.length}</span>
+          </h3>
+          <button
+            type="button"
+            className="btn-ghost btn-xs"
+            disabled={busy}
+            onClick={() => setCreatingChapter((v) => !v)}
+          >
+            {creatingChapter ? "取消" : "+ 新章节"}
+          </button>
         </header>
 
-        <form className="inline-create-row" onSubmit={(e) => void handleCreateChapter(e)}>
-          <input
-            className="inline-input"
-            aria-label="新建章节标题"
-            value={chapterDraft}
-            onChange={(e) => setChapterDraft(e.target.value)}
-            placeholder="输入新章节标题…"
-          />
-          <button
-            type="submit"
-            className="toolbar-btn toolbar-btn-primary"
-            disabled={busy || !chapterDraft.trim()}
-          >
-            新建章节
-          </button>
-        </form>
+        {creatingChapter && (
+          <form className="inline-create-row" onSubmit={(e) => void handleCreateChapter(e)}>
+            <input
+              className="inline-input"
+              aria-label="新建章节标题"
+              value={chapterDraft}
+              onChange={(e) => setChapterDraft(e.target.value)}
+              placeholder="输入新章节标题，回车新建…"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setCreatingChapter(false);
+              }}
+              autoFocus
+            />
+            <button
+              type="submit"
+              className="btn-primary btn-xs"
+              disabled={busy || !chapterDraft.trim()}
+            >
+              新建章节
+            </button>
+          </form>
+        )}
 
         {data.chapters.length === 0 ? (
           <p className="meta-muted">暂无章节，新建后可将构思卡或讨论消息放入并拖动排序。</p>
@@ -290,44 +341,60 @@ export function OutlinePane({
           <div className="chapter-list" aria-label="章节列表">
             {data.chapters.map((chapter, chapterIndex) => {
               const chapterItems = data.items.filter((item) => item.chapter === chapter.id);
-              const pickedMessageKey =
-                chapterMessageSelection[chapter.id] ??
-                (data.messages[0] ? `${data.messages[0].discussion}:${data.messages[0].id}` : "");
 
               return (
                 <article
                   key={chapter.id}
                   className="eden-card chapter-card"
                   data-chapter-id={chapter.id}
+                  data-dragging={dragChapterId === chapter.id || undefined}
+                  data-drag-over={
+                    dragChapterId !== null &&
+                    dragChapterId !== chapter.id &&
+                    dragOverChapterId === chapter.id
+                      ? "true"
+                      : undefined
+                  }
                   draggable={!busy && renamingChapterId !== chapter.id}
                   onDragStart={() => setDragChapterId(chapter.id)}
                   onDragOver={(e) => {
                     if (dragChapterId !== null && dragChapterId !== chapter.id) {
                       e.preventDefault();
+                      if (dragOverChapterId !== chapter.id) setDragOverChapterId(chapter.id);
                     }
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverChapterId === chapter.id) setDragOverChapterId(null);
                   }}
                   onDrop={(e) => {
                     if (dragChapterId === null || dragChapterId === chapter.id) return;
                     e.preventDefault();
                     const fromIdx = data.chapters.findIndex((c) => c.id === dragChapterId);
                     setDragChapterId(null);
+                    setDragOverChapterId(null);
                     if (fromIdx !== -1) void moveChapter(fromIdx, chapterIndex);
                   }}
-                  onDragEnd={() => setDragChapterId(null)}
+                  onDragEnd={() => {
+                    setDragChapterId(null);
+                    setDragOverChapterId(null);
+                  }}
                 >
                   <header className="chapter-head">
                     {renamingChapterId === chapter.id ? (
                       <div className="inline-form">
                         <input
-                          className="inline-input"
+                          className="inline-input inline-input-compact"
                           aria-label="重命名章节标题"
                           value={renamingChapterTitle}
                           onChange={(e) => setRenamingChapterTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") setRenamingChapterId(null);
+                          }}
                           autoFocus
                         />
                         <button
                           type="button"
-                          className="toolbar-btn toolbar-btn-primary"
+                          className="btn-primary btn-xs"
                           disabled={busy || !renamingChapterTitle.trim()}
                           onClick={() => void handleSaveChapterTitle(chapter.id)}
                         >
@@ -335,7 +402,7 @@ export function OutlinePane({
                         </button>
                         <button
                           type="button"
-                          className="toolbar-btn"
+                          className="btn-ghost btn-xs"
                           onClick={() => setRenamingChapterId(null)}
                         >
                           取消
@@ -349,28 +416,48 @@ export function OutlinePane({
                           </span>
                           <h4 className="chapter-title">{chapter.title}</h4>
                         </div>
-                        <div className="chapter-actions">
+                        <div className="chapter-actions card-hover-actions">
+                          {data.messages.length > 0 && (
+                            <PopoverMenu
+                              label="+ 消息"
+                              ariaLabel={`选择讨论消息放入章节 ${chapter.title}`}
+                              align="right"
+                              triggerClassName="btn-ghost btn-xs"
+                              disabled={busy}
+                              showChevron={false}
+                              items={data.messages.map((m) => ({
+                                value: `${m.discussion}:${m.id}`,
+                                label: `${m.role === "user" ? "我" : "助手"}：${m.body.slice(0, 28)}`,
+                              }))}
+                              onSelect={(key) => {
+                                const [dId, mId] = key.split(":").map(Number);
+                                if (dId && mId) void writing.placeMessage(chapter.id, dId, mId);
+                              }}
+                            />
+                          )}
                           <button
                             type="button"
-                            className="toolbar-btn toolbar-btn-ghost"
+                            className="btn-ghost btn-xs"
                             disabled={busy || chapterIndex === 0}
                             aria-label={`上移章节 ${chapter.title}`}
+                            title="上移章节"
                             onClick={() => void moveChapter(chapterIndex, chapterIndex - 1)}
                           >
-                            上移
+                            ↑
                           </button>
                           <button
                             type="button"
-                            className="toolbar-btn toolbar-btn-ghost"
+                            className="btn-ghost btn-xs"
                             disabled={busy || chapterIndex === data.chapters.length - 1}
                             aria-label={`下移章节 ${chapter.title}`}
+                            title="下移章节"
                             onClick={() => void moveChapter(chapterIndex, chapterIndex + 1)}
                           >
-                            下移
+                            ↓
                           </button>
                           <button
                             type="button"
-                            className="toolbar-btn toolbar-btn-ghost"
+                            className="btn-ghost btn-xs"
                             disabled={busy}
                             onClick={() => {
                               setRenamingChapterId(chapter.id);
@@ -418,6 +505,15 @@ export function OutlinePane({
                           key={entry.id}
                           className="chapter-item-row"
                           data-item-id={entry.id}
+                          data-dragging={dragItem?.itemId === entry.id || undefined}
+                          data-drag-over={
+                            dragItem !== null &&
+                            dragItem.chapterId === chapter.id &&
+                            dragItem.itemId !== entry.id &&
+                            dragOverItemId === entry.id
+                              ? "true"
+                              : undefined
+                          }
                           draggable={!busy}
                           onDragStart={(e) => {
                             e.stopPropagation();
@@ -431,7 +527,11 @@ export function OutlinePane({
                             ) {
                               e.preventDefault();
                               e.stopPropagation();
+                              if (dragOverItemId !== entry.id) setDragOverItemId(entry.id);
                             }
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverItemId === entry.id) setDragOverItemId(null);
                           }}
                           onDrop={(e) => {
                             if (
@@ -445,38 +545,51 @@ export function OutlinePane({
                             e.stopPropagation();
                             const fromIdx = chapterItems.findIndex((i) => i.id === dragItem.itemId);
                             setDragItem(null);
+                            setDragOverItemId(null);
                             if (fromIdx !== -1) {
                               void moveItem(chapter.id, chapterItems, fromIdx, itemIndex);
                             }
                           }}
-                          onDragEnd={() => setDragItem(null)}
+                          onDragEnd={() => {
+                            setDragItem(null);
+                            setDragOverItemId(null);
+                          }}
                         >
                           <div className="chapter-item-main">
+                            <p className="chapter-item-text">{displayBody}</p>
                             <div className="chapter-item-tags">
                               <span className="drag-handle" title="拖动调整条目顺序">
                                 ⋮⋮
                               </span>
-                              {linkedIdea && <span className="meta-pill">构思 #{linkedIdea.id}</span>}
+                              {linkedIdea && (
+                                <span className="chapter-source-tag">
+                                  <span className="kind-dot" data-kind="quote" aria-hidden="true" />
+                                  构思
+                                </span>
+                              )}
                               {linkedMessage && (
-                                <span className="meta-pill">
-                                  讨论 {linkedDiscussion?.title ?? `#${linkedMessage.discussion}`}
+                                <span className="chapter-source-tag">
+                                  <span className="kind-dot" data-kind="chat" aria-hidden="true" />
+                                  讨论 · {linkedDiscussion?.title ?? "历史对话"}
                                 </span>
                               )}
                               {linkedSource && !linkedIdea && (
-                                <span className="meta-pill">素材 #{linkedSource.id}</span>
+                                <span className="chapter-source-tag">
+                                  <span className="kind-dot" data-kind="doc" aria-hidden="true" />
+                                  素材
+                                </span>
                               )}
                             </div>
-                            <p className="chapter-item-text">{displayBody}</p>
                             {linkedMessage && entry.passage && entry.passage !== linkedMessage.body && (
                               <p className="meta-muted">原讨论：{linkedMessage.body}</p>
                             )}
                           </div>
 
-                          <div className="chapter-item-actions">
+                          <div className="chapter-item-actions item-hover-actions">
                             {sourceTrace && (
                               <button
                                 type="button"
-                                className="toolbar-btn"
+                                className="btn-ghost btn-xs"
                                 onClick={() =>
                                   onTraceHighlight(sourceTrace.sourceId, sourceTrace.highlightId)
                                 }
@@ -487,7 +600,7 @@ export function OutlinePane({
                             {linkedMessage && (
                               <button
                                 type="button"
-                                className="toolbar-btn"
+                                className="btn-ghost btn-xs"
                                 onClick={() =>
                                   onTraceMessage(linkedMessage.discussion, linkedMessage.id)
                                 }
@@ -497,7 +610,7 @@ export function OutlinePane({
                             )}
                             <button
                               type="button"
-                              className="toolbar-btn toolbar-btn-ghost"
+                              className="btn-ghost btn-xs"
                               disabled={busy || itemIndex === 0}
                               aria-label={`上移条目 ${entry.id}`}
                               onClick={() =>
@@ -508,7 +621,7 @@ export function OutlinePane({
                             </button>
                             <button
                               type="button"
-                              className="toolbar-btn toolbar-btn-ghost"
+                              className="btn-ghost btn-xs"
                               disabled={busy || itemIndex === chapterItems.length - 1}
                               aria-label={`下移条目 ${entry.id}`}
                               onClick={() =>
@@ -519,7 +632,7 @@ export function OutlinePane({
                             </button>
                             <button
                               type="button"
-                              className="toolbar-btn toolbar-btn-danger"
+                              className="btn-ghost-danger btn-xs"
                               disabled={busy}
                               onClick={() => void writing.deleteItem(entry.id)}
                             >
@@ -530,45 +643,33 @@ export function OutlinePane({
                       );
                     })}
                   </div>
-
-                  {data.messages.length > 0 && (
-                    <div className="place-row">
-                      <select
-                        className="eden-select"
-                        aria-label={`选择讨论消息放入章节 ${chapter.title}`}
-                        value={pickedMessageKey}
-                        onChange={(e) =>
-                          setChapterMessageSelection((prev) => ({
-                            ...prev,
-                            [chapter.id]: e.target.value,
-                          }))
-                        }
-                      >
-                        {data.messages.map((m) => (
-                          <option key={m.id} value={`${m.discussion}:${m.id}`}>
-                            {m.role === "user" ? "我" : "助手"}：{m.body.slice(0, 32)}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="toolbar-btn"
-                        disabled={busy || !pickedMessageKey}
-                        onClick={() => {
-                          const [dId, mId] = pickedMessageKey.split(":").map(Number);
-                          if (dId && mId) void writing.placeMessage(chapter.id, dId, mId);
-                        }}
-                      >
-                        放入消息
-                      </button>
-                    </div>
-                  )}
                 </article>
               );
             })}
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={pendingDeleteIdea !== null}
+        title="删除这条构思卡？"
+        description={
+          pendingDeleteIdea
+            ? `「${pendingDeleteIdea.text.slice(0, 36)}${pendingDeleteIdea.text.length > 36 ? "…" : ""}」将被删除；若已有章节引用它，对应条目也会一并移除。`
+            : "该构思卡将被永久删除。"
+        }
+        confirmLabel="确认删除"
+        busy={busy}
+        onCancel={() => setPendingDeleteIdea(null)}
+        onConfirm={() => {
+          const target = pendingDeleteIdea;
+          setPendingDeleteIdea(null);
+          if (target) {
+            void writing.deleteIdea(target.id).then((ok) => {
+              if (ok) showNotice("已删除构思卡");
+            });
+          }
+        }}
+      />
     </section>
   );
 }

@@ -1,50 +1,111 @@
-/* Dan Koe Eden 风格纯深色设计令牌：炭黑与哑光灰分层、1px 低对比度边框、克制强调色 */
+/* Eden 气质中深哑光炭灰设计令牌：外框深底 + 大圆角哑光浮岛画布 + 清晰明度阶梯 */
 :root {
   color-scheme: dark;
 
-  /* 背景层级（由深至浅） */
-  --bg-base: #0a0a0b;
-  --bg-rail: #0d0d0f;
-  --bg-surface: #111113;
-  --bg-elevated: #161619;
-  --bg-card: #1a1a1e;
-  --bg-interactive: #222227;
-  --bg-input: #0e0e11;
+  /* 真正拉开的哑光炭灰明度阶梯（避免死黑黏连，并区分正文主角与辅助窗格） */
+  --bg-frame: #141416;        /* 最外层窗口底板与浮岛间隙 */
+  --bg-sidebar: #1a1a1d;      /* 统一左侧边栏 */
+  --bg-island: #202023;       /* 默认浮岛工作面 */
+  --bg-island-editor: #222226;/* 正文浮岛：略亮一层，成为多栏视觉主角 */
+  --bg-island-aux: #1c1c20;   /* 辅助窗格（素材/构思/讨论）：略沉一层，降低并排竞争 */
+  --bg-card: #26262b;         /* 浮岛内内容卡片 / 输入浮岛 */
+  --bg-card-nested: #19191d;  /* 卡片内嵌套引用 / 阅读区 / 差异块 */
+  --bg-elevated: #2b2b30;     /* 浮层菜单 / 弹窗 */
+  --bg-hover: #2c2c31;        /* 轻量悬浮底色 */
+  --bg-active: #313137;       /* 选中胶囊态 */
+  --bg-input: #1a1a1d;        /* 表单输入框 */
 
-  /* 文本层级 */
-  --text-primary: #ececef;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  /* 兼容别名 */
+  --bg-base: var(--bg-frame);
+  --bg-rail: var(--bg-sidebar);
+  --bg-drawer: var(--bg-sidebar);
+  --bg-canvas: var(--bg-island-editor);
+  --bg-surface: var(--bg-island);
+  --bg-interactive: var(--bg-active);
 
-  /* 1px 低对比度边框 */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --border-active: rgba(228, 228, 231, 0.34);
+  /* 文本层级（校准弱文字对比度，避免小字号退得过暗） */
+  --text-primary: #f3f3f5;
+  --text-secondary: #aeaeb8;
+  --text-muted: #888894;
+  --text-faint: #6c6c78;
 
-  /* 克制强调与语义状态色 */
-  --accent: #e4e4e7;
-  --accent-soft: rgba(255, 255, 255, 0.08);
-  --accent-focus: #8fa3ff;
-  --accent-focus-ring: rgba(143, 163, 255, 0.35);
+  /* 柔和轮廓与分隔 */
+  --border-hairline: rgba(255, 255, 255, 0.055);
+  --border-island: rgba(255, 255, 255, 0.085);
+  --border-island-aux: rgba(255, 255, 255, 0.05);
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-default: rgba(255, 255, 255, 0.13);
+  --border-strong: rgba(255, 255, 255, 0.22);
+
+  /* 单点亮白主操作与克制语义色 */
+  --btn-primary-bg: #f4f4f5;
+  --btn-primary-hover: #ffffff;
+  --btn-primary-text: #141416;
+
+  --accent: #f4f4f5;
+  --accent-soft: rgba(255, 255, 255, 0.065);
+  --accent-focus: #a5b4fc;
+  --accent-focus-ring: rgba(165, 180, 252, 0.28);
 
   --status-saved: #6ee7b7;
-  --status-dirty: #f59e0b;
+  --status-dirty: #fbbf24;
   --status-running: #93c5fd;
   --status-danger: #f87171;
 
-  /* 字体栈（本地系统字体，无外部网络字体依赖） */
+  /* 小面积对象类型色（仅用于轻量图标与类型点，建立无封面内容辨识度） */
+  --kind-doc: #f2c97d;
+  --kind-web: #8ab4f8;
+  --kind-quote: #6ee7b7;
+  --kind-chat: #c4b5fd;
+
+  /* Eden 风格克制活力图标块（深色态：低饱和柔光底 + 清晰亮色图标） */
+  --tile-green-bg: #2f7d5b;
+  --tile-green-fg: #f4fbf7;
+  --tile-green-soft: rgba(74, 222, 128, 0.14);
+  --tile-amber-bg: #a97843;
+  --tile-amber-fg: #fffaf3;
+  --tile-amber-soft: rgba(251, 191, 36, 0.14);
+  --tile-violet-bg: #6f599e;
+  --tile-violet-fg: #f9f6ff;
+  --tile-violet-soft: rgba(196, 181, 253, 0.15);
+  --tile-blue-bg: #4c6c8c;
+  --tile-blue-fg: #f4f8fc;
+  --tile-blue-soft: rgba(147, 197, 253, 0.14);
+
+  /* 编辑器 Markdown 语法与选区变量（随主题与 Mood 自动适配） */
+  --editor-selection-bg: rgba(165, 180, 252, 0.24);
+  --editor-active-line: rgba(255, 255, 255, 0.02);
+  --md-h1: #fafafa;
+  --md-h2: #f4f4f5;
+  --md-h3: #e8e8ec;
+  --md-strong: #fafafa;
+  --md-emphasis: #e8e8ec;
+  --md-syntax: #6c6c78;
+  --md-quote: #aeaeb8;
+  --md-link: #9db8ff;
+  --md-code-text: #e0e0e6;
+  --md-code-bg: rgba(255, 255, 255, 0.065);
+  --pill-glass-bg: rgba(24, 24, 27, 0.86);
+  --mark-bg: rgba(251, 191, 36, 0.24);
+  --mark-text: #fef3c7;
+  --surface-hover-soft: rgba(255, 255, 255, 0.045);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.22);
+  --dialog-backdrop: rgba(0, 0, 0, 0.62);
+
+  /* 字体栈 */
   --font-sans: "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --font-mono: "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
 
-  /* 字号刻度 */
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13.5px;
-  --text-md: 15px;
-  --text-lg: 18px;
+  /* 编辑出版级字号阶梯 */
+  --text-xs: 11.5px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 22px;
+  --text-xl: 28px;
 
-  /* 间距刻度 */
+  /* 留白刻度 */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -52,27 +113,49 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-10: 44px;
 
-  /* 圆角 */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Eden 柔和圆角体系 */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
 
-  /* 阴影（纯深色克制层次） */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
+  /* 克制浮层阴影 */
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.48);
 
-  /* 动效时长与缓动 */
-  --duration-fast: 120ms;
-  --duration-normal: 180ms;
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* 交互细节语义变量（深浅色分别校准，消除硬编码白/黑透明度） */
+  --splitter-thumb: rgba(255, 255, 255, 0.22);
+  --splitter-thumb-active: rgba(255, 255, 255, 0.44);
+  --dashed-border: rgba(255, 255, 255, 0.11);
+  --segment-thumb-bg: #323239;
+  --segment-thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.36), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  --switch-track-off: rgba(255, 255, 255, 0.14);
+  --switch-track-on: #34d399;
+  --switch-knob: #ffffff;
+  --switch-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --drag-drop-line: var(--accent-focus);
+  --streaming-glow: rgba(147, 197, 253, 0.34);
 
-  /* 外壳固定尺寸 */
-  --rail-width: 48px;
-  --drawer-width: 236px;
-  --statusbar-height: 28px;
-  --pane-header-height: 38px;
+  /* 统一动效语言（克制、跟手、可打断） */
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-swift: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: var(--ease-apple);
+
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --duration-gentle: 280ms;
+  --duration-exit: 150ms;
+
+  /* 布局尺寸 */
+  --sidebar-width: 236px;
+  --pane-header-height: 46px;
+  --titlebar-height: 36px;
 }
 
 *,
@@ -89,11 +172,11 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-base);
+  background-color: var(--bg-frame);
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  line-height: 1.5;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -106,13 +189,117 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-focus);
-  outline-offset: -2px;
+  outline: 1.5px solid var(--accent-focus);
+  outline-offset: -1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --duration-instant: 0ms;
     --duration-fast: 0ms;
     --duration-normal: 0ms;
+    --duration-gentle: 0ms;
+    --duration-exit: 0ms;
   }
+}
+
+/* ==========================================================================
+   浅色主题（默认对标 Eden 暖纸浅色）
+   ========================================================================== */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-frame: #f7f7f5;
+  --bg-sidebar: #f3f2ee;
+  --bg-island: #ffffff;
+  --bg-island-editor: #ffffff;
+  --bg-island-aux: #faf9f6;
+  --bg-card: #ffffff;
+  --bg-card-nested: #f4f3ef;
+  --bg-elevated: #ffffff;
+  --bg-hover: #eae8e2;
+  --bg-active: #e5e3dc;
+  --bg-input: #f8f7f4;
+
+  --text-primary: #1a1917;
+  --text-secondary: #52504a;
+  --text-muted: #76736c;
+  --text-faint: #96938a;
+
+  --border-hairline: rgba(24, 24, 27, 0.065);
+  --border-island: rgba(24, 24, 27, 0.085);
+  --border-island-aux: rgba(24, 24, 27, 0.07);
+  --border-subtle: rgba(24, 24, 27, 0.095);
+  --border-default: rgba(24, 24, 27, 0.15);
+  --border-strong: rgba(24, 24, 27, 0.26);
+
+  --btn-primary-bg: #1c1c1f;
+  --btn-primary-hover: #2e2e34;
+  --btn-primary-text: #ffffff;
+
+  --accent: #1c1c1f;
+  --accent-soft: rgba(24, 24, 27, 0.055);
+  --accent-focus: #5b6ee1;
+  --accent-focus-ring: rgba(91, 110, 225, 0.24);
+
+  --status-saved: #059669;
+  --status-dirty: #d97706;
+  --status-running: #2563eb;
+  --status-danger: #dc2626;
+
+  --kind-doc: #c88b45;
+  --kind-web: #4d7094;
+  --kind-quote: #56a87f;
+  --kind-chat: #7c64a8;
+
+  /* Eden 风格克制活力图标块（浅色态：柔和低饱和彩色方块 + 干净白图标） */
+  --tile-green-bg: #5ca882;
+  --tile-green-fg: #ffffff;
+  --tile-green-soft: rgba(92, 168, 130, 0.14);
+  --tile-amber-bg: #cf9c5d;
+  --tile-amber-fg: #ffffff;
+  --tile-amber-soft: rgba(207, 156, 93, 0.15);
+  --tile-violet-bg: #7c62a6;
+  --tile-violet-fg: #ffffff;
+  --tile-violet-soft: rgba(124, 98, 166, 0.13);
+  --tile-blue-bg: #5a7796;
+  --tile-blue-fg: #ffffff;
+  --tile-blue-soft: rgba(90, 119, 150, 0.14);
+
+  --editor-selection-bg: rgba(91, 110, 225, 0.18);
+  --editor-active-line: rgba(24, 24, 27, 0.028);
+  --md-h1: #141311;
+  --md-h2: #1f1e1b;
+  --md-h3: #2c2b27;
+  --md-strong: #141311;
+  --md-emphasis: #2c2b27;
+  --md-syntax: #9a978e;
+  --md-quote: #5c5952;
+  --md-link: #2563eb;
+  --md-code-text: #2c2b27;
+  --md-code-bg: rgba(24, 24, 27, 0.06);
+
+  --pill-glass-bg: rgba(255, 255, 255, 0.88);
+  --mark-bg: rgba(245, 158, 11, 0.24);
+  --mark-text: #78350f;
+  --surface-hover-soft: rgba(24, 24, 27, 0.045);
+  --scrollbar-thumb: rgba(24, 24, 27, 0.14);
+  --scrollbar-thumb-hover: rgba(24, 24, 27, 0.26);
+  --dialog-backdrop: rgba(20, 19, 17, 0.36);
+
+  --shadow-sm: 0 2px 10px rgba(20, 19, 17, 0.08);
+  --shadow-md: 0 14px 36px rgba(20, 19, 17, 0.16);
+
+  --splitter-thumb: rgba(24, 24, 27, 0.18);
+  --splitter-thumb-active: rgba(24, 24, 27, 0.36);
+  --dashed-border: rgba(24, 24, 27, 0.14);
+  --segment-thumb-bg: #ffffff;
+  --segment-thumb-shadow: 0 1px 3px rgba(20, 19, 17, 0.12), 0 0 0 0.5px rgba(24, 24, 27, 0.06);
+  --switch-track-off: rgba(24, 24, 27, 0.16);
+  --switch-track-on: #10b981;
+  --switch-knob: #ffffff;
+  --switch-knob-shadow: 0 1px 2px rgba(20, 19, 17, 0.22);
+  --drag-drop-line: var(--accent-focus);
+  --streaming-glow: rgba(37, 99, 235, 0.28);
 }

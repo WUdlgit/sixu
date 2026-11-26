@@ -164,8 +164,8 @@ def run(exe, real):
                         assert reply["text"] == NEW and reply["discussion"] is None
                         system = server.requests[-1]["messages"][0]["content"]
                         assert "简短" in system and "保留引文" in system
-                        invoke("save_resume_state", path="短句.md", cursorUtf16=3, scrollTop=24.5)
-                        assert invoke("get_resume_state") == {"path":"短句.md","cursorUtf16":3,"scrollTop":24.5}
+                        invoke("save_resume_state", path="独立续写.md", cursorUtf16=3, scrollTop=24.5)
+                        assert invoke("get_resume_state",path="独立续写.md") == {"path":"独立续写.md","cursorUtf16":3,"scrollTop":24.5}
                         assert len(invoke("search_workspace",query=OLD,scope="article")) == 2
                         assert invoke("list_all_sources") == []
                         assert invoke("batch_link_sources",articleId=article,sourceIds=[]) == 0
@@ -208,6 +208,66 @@ def run(exe, real):
                     assert candidate==NEW,repr(candidate)
                     p.button("接受修改");until("已应用并保存")
                     assert path.read_bytes()==EXPECTED
+                    if not real:
+                        # Keep this walk-through on the real shell and the isolated model.
+                        send("摘录测试");until("讨论已保存")
+                        for begin,end in [(0,2),(2,4)]:
+                            p.js(f"""(()=>{{
+                              const el=[...document.querySelectorAll('[data-role=assistant] .idea-text')].at(-1);
+                              const r=document.createRange();r.setStart(el.firstChild,{begin});r.setEnd(el.firstChild,{end});
+                              const s=getSelection();s.removeAllRanges();s.addRange(r);
+                              el.dispatchEvent(new MouseEvent('mouseup',{{bubbles:true}}));
+                            }})()""")
+                            p.button("存为素材")
+                            wait(lambda:len(invoke("list_all_sources"))==1+begin//2)
+                            wait(lambda:p.js(status)=="已保存为素材")
+                        p.js("document.querySelector('.discussion-composer summary').click()")
+                        wait(lambda:p.js("document.querySelectorAll('.discussion-composer fieldset input').length===2"))
+                        p.js("document.querySelectorAll('.discussion-composer fieldset input').forEach(e=>e.click())")
+                        send("对照两份资料");until("讨论已保存")
+                        assert server.requests[-1]["messages"][-1]["content"].count("参考素材 #")==2
+                        p.js("document.querySelector('button[aria-label=搜索]').click()")
+                        p.js(f"""(()=>{{const el=document.querySelector('section[aria-label=全局搜索] input');
+                          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,{json.dumps(NEW)});
+                          el.dispatchEvent(new Event('input',{{bubbles:true}}));}})()""")
+                        wait(lambda:p.js("!!document.querySelector('section[aria-label=全局搜索] button')"))
+                        p.js("document.querySelector('section[aria-label=全局搜索] button').click()")
+                        wait(lambda:p.js("document.querySelector('[aria-label=状态栏]').textContent.includes('字')"))
+                        if not p.js("!!document.querySelector('[aria-label=素材窗格内容]')"):
+                            p.js("document.querySelector('button[aria-label=添加并排窗格]').click()")
+                            wait(lambda:p.js("!!document.querySelector('.pane-add-item')"))
+                            p.js("[...document.querySelectorAll('.pane-add-item')].find(b=>b.textContent.includes('素材')).click()")
+                        p.button("+ 新增素材")
+                        def fill(selector,value):
+                            p.js(f"""(()=>{{const el=document.querySelector({json.dumps(selector)});
+                              Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,{json.dumps(value)});
+                              el.dispatchEvent(new Event('input',{{bubbles:true}}));}})()""")
+                        fill('input[aria-label=素材来源]',str(text_file))
+                        p.button("从链接或本地文件路径提取")
+                        wait(lambda:p.js("document.querySelector('textarea[aria-label=素材正文]').value")=="引用素材😀")
+                        p.button("保存素材")
+                        wait(lambda:len(invoke("list_all_sources"))==3)
+                        p.button("全部素材")
+                        wait(lambda:p.js("document.querySelectorAll('[data-pane-kind=materials] input[type=checkbox]').length===3"))
+                        p.js("document.querySelectorAll('[data-pane-kind=materials] input[type=checkbox]').forEach(e=>e.click())")
+                        p.button("将所选 3 项关联到本文")
+                        wait(lambda:p.js("document.querySelector('[data-pane-kind=materials]').innerText.includes('新增 0 个关联')"))
+                        p.js("document.querySelector('button[aria-label=设置]').click()")
+                        p.js("document.querySelector('dialog[open] details summary').click()")
+                        fill("dialog[open] details textarea","每句话尽量简短")
+                        p.button("保存条目")
+                        wait(lambda:len(invoke("list_memories"))==1)
+                        p.js("document.querySelector('dialog[open] button[aria-label=关闭]').click()")
+                        p.js("document.querySelector('.cm-content').focus()")
+                        p.key("End","End",35,2)
+                        wait(lambda:invoke("get_resume_state")["path"]=="短句.md" and invoke("get_resume_state")["cursorUtf16"]>0)
+                        cursor=invoke("get_resume_state")["cursorUtf16"]
+                        p.call("Page.reload")
+                        wait(lambda:p.js("!!document.querySelector('.cm-content')"))
+                        wait(lambda:p.js("document.querySelector('.cm-content').innerText.includes('河面起雾')"))
+                        assert invoke("get_resume_state")["cursorUtf16"]==cursor
+                        print("Passed material extraction, batch linking, memory management and reopening")
+                        print("Passed reply excerpt capture, multi-source chat payload and workspace search")
                     print(("Real" if real else "Simulated")+" model: accepted only the second occurrence; surrounding bytes match.")
             finally:
                 if proc.poll() is None:

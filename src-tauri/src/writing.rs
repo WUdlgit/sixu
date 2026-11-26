@@ -457,4 +457,79 @@ impl Workspace {
             )?,
         })
     }
+
+    pub fn free_discussions(&mut self) -> Result<ArticleDiscussions, Error> {
+        let tx = self.transaction()?;
+        let mut d_stmt = tx.prepare(
+            "SELECT id,title,legacy_sync_id FROM discussion WHERE id NOT IN (SELECT discussion FROM article_discussion) ORDER BY id",
+        )?;
+        let discussions = d_stmt
+            .query_map([], |r| {
+                Ok(DiscussionItem {
+                    id: r.get(0)?,
+                    title: r.get(1)?,
+                    legacy_sync_id: r.get(2)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        let mut m_stmt = tx.prepare(
+            "SELECT id,discussion,role,body,legacy_sync_id FROM message WHERE discussion NOT IN (SELECT discussion FROM article_discussion) ORDER BY id",
+        )?;
+        let messages = m_stmt
+            .query_map([], |r| {
+                Ok(MessageItem {
+                    id: r.get(0)?,
+                    discussion: r.get(1)?,
+                    role: r.get(2)?,
+                    body: r.get(3)?,
+                    legacy_sync_id: r.get(4)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        Ok(ArticleDiscussions {
+            discussions,
+            messages,
+        })
+    }
+
+    pub fn delete_discussion(&mut self, discussion_id: i64) -> Result<(), Error> {
+        use rusqlite::OptionalExtension;
+        let tx = self.transaction()?;
+        let has_table = |name: &str| -> rusqlite::Result<bool> {
+            Ok(tx
+                .query_row(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    [name],
+                    |_| Ok(()),
+                )
+                .optional()?
+                .is_some())
+        };
+        if has_table("import_card_origin")? {
+            tx.execute(
+                "DELETE FROM import_card_origin WHERE message IN (SELECT id FROM message WHERE discussion=?)",
+                [discussion_id],
+            )?;
+        }
+        if has_table("import_resume_message")? {
+            tx.execute(
+                "DELETE FROM import_resume_message WHERE message IN (SELECT id FROM message WHERE discussion=?)",
+                [discussion_id],
+            )?;
+        }
+        if has_table("import_unassigned_idea")? {
+            tx.execute(
+                "UPDATE import_unassigned_idea SET message=NULL WHERE message IN (SELECT id FROM message WHERE discussion=?)",
+                [discussion_id],
+            )?;
+        }
+        tx.execute("DELETE FROM chapter_item WHERE discussion=?", [discussion_id])?;
+        tx.execute("DELETE FROM article_discussion WHERE discussion=?", [discussion_id])?;
+        tx.execute("DELETE FROM message WHERE discussion=?", [discussion_id])?;
+        tx.execute("DELETE FROM discussion WHERE id=?", [discussion_id])?;
+        tx.commit()?;
+        Ok(())
+    }
 }

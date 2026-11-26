@@ -1,11 +1,21 @@
 /**
- * 设置弹窗（阶段 7e）：
+ * 设置弹窗（Eden 哑光分层与克制单点亮白主按钮）：
  * 配置 AI 接口地址、模型与密钥（后端永不回传明文），查看默认备份目录、最近备份列表与立即备份。
  */
 
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { WritingPreferences } from "./WritingPreferences";
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
-import type { BackupCandidate } from "../layout/storage";
+import {
+  loadAppearance,
+  saveAppearance,
+  subscribeAppearance,
+  type AppearanceState,
+} from "../styles/appearance";
+import { useSlidingIndicator } from "../styles/motion";
+import { formatFriendlyError } from "../writing/friendlyText";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { CloseIcon } from "./Icons";
 
 interface PublicAiSettings {
   base_url: string;
@@ -15,11 +25,17 @@ interface PublicAiSettings {
 
 interface SettingsModalProps {
   open: boolean;
+  initialFocus?: "memory" | "prompt" | null;
   onClose: () => void;
-  onBackupUpdated: () => void;
+  onOpenMaintenance: () => void;
 }
 
-export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalProps) {
+export function SettingsModal({
+  open,
+  initialFocus = null,
+  onClose,
+  onOpenMaintenance,
+}: SettingsModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
@@ -27,10 +43,19 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
   const [apiKeySet, setApiKeySet] = useState(false);
   const [aiStatus, setAiStatus] = useState("");
   const [savingAi, setSavingAi] = useState(false);
+  const [confirmClearKey, setConfirmClearKey] = useState(false);
 
-  const [backups, setBackups] = useState<BackupCandidate[]>([]);
-  const [backupStatus, setBackupStatus] = useState("");
-  const [backupBusy, setBackupBusy] = useState(false);
+  const [appearance, setAppearance] = useState<AppearanceState>(() => loadAppearance());
+  const themeSegmentRef = useRef<HTMLDivElement>(null);
+  const themeIndicator = useSlidingIndicator(themeSegmentRef, `${open}-${appearance.theme}`);
+
+  useEffect(() => subscribeAppearance(setAppearance), []);
+
+  function updateAppearance(patch: Partial<AppearanceState>) {
+    const next: AppearanceState = { ...appearance, ...patch };
+    setAppearance(next);
+    saveAppearance(next);
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -45,7 +70,6 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
 
   async function loadAll() {
     setAiStatus("");
-    setBackupStatus("");
     try {
       const settings = await invoke<PublicAiSettings>("get_ai_settings");
       setBaseUrl(settings.base_url);
@@ -53,22 +77,7 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
       setApiKeySet(settings.api_key_set);
       setApiKeyDraft("");
     } catch (e) {
-      setAiStatus(String(e));
-    }
-    await refreshBackups();
-  }
-
-  async function refreshBackups() {
-    setBackupBusy(true);
-    try {
-      const progress = new Channel<string>();
-      progress.onmessage = () => {};
-      const list = await invoke<BackupCandidate[]>("list_backups", { progress });
-      setBackups(list);
-    } catch (e) {
-      setBackupStatus(String(e));
-    } finally {
-      setBackupBusy(false);
+      setAiStatus(formatFriendlyError(e));
     }
   }
 
@@ -91,7 +100,7 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
       setApiKeyDraft("");
       setAiStatus("AI 设置已保存");
     } catch (e) {
-      setAiStatus(String(e));
+      setAiStatus(formatFriendlyError(e));
     } finally {
       setSavingAi(false);
     }
@@ -108,30 +117,12 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
       });
       setApiKeySet(next.api_key_set);
       setApiKeyDraft("");
-      setAiStatus("已清除设置库中的密钥（若设置了环境变量仍会回退）");
+      setConfirmClearKey(false);
+      setAiStatus("已清除本地保存的密钥");
     } catch (e) {
-      setAiStatus(String(e));
+      setAiStatus(formatFriendlyError(e));
     } finally {
       setSavingAi(false);
-    }
-  }
-
-  async function handleBackupNow() {
-    setBackupBusy(true);
-    setBackupStatus("正在创建备份快照…");
-    try {
-      const progress = new Channel<string>();
-      progress.onmessage = (stage) => {
-        if (stage === "creating_snapshot") setBackupStatus("正在打包并校验快照…");
-      };
-      const created = await invoke<string>("create_backup_now", { progress });
-      setBackupStatus(`已创建备份：${created}`);
-      await refreshBackups();
-      onBackupUpdated();
-    } catch (e) {
-      setBackupStatus(String(e));
-    } finally {
-      setBackupBusy(false);
     }
   }
 
@@ -149,12 +140,71 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
         <h2 id="settings-modal-title" className="app-dialog-title">
           设置
         </h2>
-        <button type="button" className="toolbar-btn" onClick={onClose}>
-          关闭
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="关闭"
+          title="关闭"
+          onClick={onClose}
+        >
+          <CloseIcon />
         </button>
       </header>
 
       <div className="modal-body">
+        <section className="modal-section" aria-label="外观与编辑设置">
+          <div className="appearance-row">
+            <h3 className="modal-section-title">外观模式</h3>
+            <div
+              ref={themeSegmentRef}
+              className="sidebar-segment"
+              data-indicator={themeIndicator.ready ? "ready" : undefined}
+              role="tablist"
+              aria-label="深浅色模式"
+            >
+              <span className="segment-indicator" style={themeIndicator.style} aria-hidden="true" />
+              <button
+                type="button"
+                role="tab"
+                className="sidebar-segment-btn"
+                aria-selected={appearance.theme === "dark"}
+                onClick={() => updateAppearance({ theme: "dark" })}
+              >
+                深色
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className="sidebar-segment-btn"
+                aria-selected={appearance.theme === "light"}
+                onClick={() => updateAppearance({ theme: "light" })}
+              >
+                浅色
+              </button>
+            </div>
+          </div>
+          <div className="appearance-row" style={{ marginTop: 12 }}>
+            <div>
+              <h3 className="modal-section-title">自动保存正文</h3>
+              <p className="meta-muted" style={{ margin: "2px 0 0" }}>
+                停笔 3 秒后静默保存到本地，不打断连续写作。
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={appearance.autosave}
+              className="toggle-pill"
+              data-checked={appearance.autosave}
+              onClick={() => updateAppearance({ autosave: !appearance.autosave })}
+            >
+              <span className="toggle-pill-thumb" />
+              <span>{appearance.autosave ? "已开启" : "已关闭"}</span>
+            </button>
+          </div>
+        </section>
+
+        {open && <WritingPreferences initialFocus={initialFocus} />}
         <section className="modal-section" aria-label="AI 接口设置">
           <h3 className="modal-section-title">AI 接口配置</h3>
           <form className="writing-form" onSubmit={(e) => void handleSaveAi(e)}>
@@ -180,7 +230,7 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
             </label>
             <label className="form-field">
               <span>
-                API 密钥（当前状态：{apiKeySet ? "已设置" : "未设置"}，留空则保持原值）
+                API 密钥（当前：{apiKeySet ? "已设置" : "未设置"}，留空保持原值）
               </span>
               <input
                 type="password"
@@ -193,21 +243,19 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
               />
             </label>
             <div className="drawer-create-actions">
-              <button
-                type="submit"
-                className="toolbar-btn toolbar-btn-primary"
-                disabled={savingAi}
-              >
+              <button type="submit" className="btn-primary" disabled={savingAi}>
                 保存 AI 设置
               </button>
-              <button
-                type="button"
-                className="toolbar-btn toolbar-btn-danger"
-                disabled={savingAi || !apiKeySet}
-                onClick={() => void handleClearApiKey()}
-              >
-                清除库内密钥
-              </button>
+              {apiKeySet && (
+                <button
+                  type="button"
+                  className="btn-ghost-danger btn-xs"
+                  disabled={savingAi}
+                  onClick={() => setConfirmClearKey(true)}
+                >
+                  清除已存密钥
+                </button>
+              )}
             </div>
             {aiStatus && (
               <p className="meta-muted" role="status">
@@ -217,46 +265,32 @@ export function SettingsModal({ open, onClose, onBackupUpdated }: SettingsModalP
           </form>
         </section>
 
-        <section className="modal-section" aria-label="备份目录与最近快照">
+        <section className="modal-section" aria-label="数据与自动备份">
           <div className="writing-pane-bar">
             <h3 className="modal-section-title">本地自动备份</h3>
             <button
               type="button"
-              className="toolbar-btn toolbar-btn-primary"
-              disabled={backupBusy}
-              onClick={() => void handleBackupNow()}
+              className="btn-ghost btn-xs"
+              onClick={onOpenMaintenance}
             >
-              立即备份
+              管理备份与恢复
             </button>
           </div>
           <p className="meta-muted">
-            默认目录：系统文档目录下的「思序写作备份」（每 24 小时自动检查，每个工作区保留最近 7 份完好快照）。
+            思序每 24 小时自动备份至系统文档目录下的「思序写作备份」，保留最近 7 份完好快照。
           </p>
-          {backupStatus && (
-            <p className="editor-status-banner" role="status">
-              {backupStatus}
-            </p>
-          )}
-          {backups.length === 0 ? (
-            <p className="meta-muted">当前工作区暂无已发现的备份快照。</p>
-          ) : (
-            <ul className="backup-list" aria-label="最近备份列表">
-              {backups.map((item) => (
-                <li key={item.file} className="backup-row">
-                  <span className="backup-file" title={item.file}>
-                    {item.file}
-                  </span>
-                  <span
-                    className={item.error ? "status-tag-danger" : "status-tag-ok"}
-                  >
-                    {item.error ? `校验失败：${item.error}` : "已校验"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={confirmClearKey}
+        title="清除已保存的 API 密钥？"
+        description="清除后，除非系统环境变量中另行配置，否则 AI 讨论与改写将暂时无法连接。"
+        confirmLabel="确认清除"
+        busy={savingAi}
+        onCancel={() => setConfirmClearKey(false)}
+        onConfirm={() => void handleClearApiKey()}
+      />
     </dialog>
   );
 }

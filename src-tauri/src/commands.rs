@@ -39,6 +39,14 @@ pub fn rename_article(app: AppHandle, id: i64, path: String) -> Result<(), Strin
     run(app, |w| w.rename(id, &path))
 }
 #[tauri::command]
+pub fn delete_article(app: AppHandle, path: String) -> Result<(), String> {
+    run(app, |w| w.delete_article(&path))
+}
+#[tauri::command]
+pub fn delete_discussion(app: AppHandle, id: i64) -> Result<(), String> {
+    run(app, |w| w.delete_discussion(id))
+}
+#[tauri::command]
 pub fn change_writing(app: AppHandle, id: i64, changes: Vec<Change>) -> Result<Vec<i64>, String> {
     run(app, |w| w.change(id, changes))
 }
@@ -55,4 +63,9 @@ pub fn list_articles(app: AppHandle) -> Result<Vec<super::workspace::ArticleEntr
 #[tauri::command]
 pub fn article_discussions(app: AppHandle, id: i64) -> Result<ArticleDiscussions, String> {
     run(app, |w| w.discussions(id))
+}
+
+#[tauri::command]
+pub fn free_discussions(app: AppHandle) -> Result<ArticleDiscussions, String> {
+    run(app, Workspace::free_discussions)
 }
